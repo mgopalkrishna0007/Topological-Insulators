@@ -1,0 +1,861 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathpazo}
+\usepackage[scaled=0.9]{helvet}
+\usepackage{microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[section]{placeins}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xurl}
+
+\definecolor{codebg}{RGB}{246,245,242}
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},frame=none,
+  columns=fullflexible,keepspaces=true,xleftmargin=1em,aboveskip=6pt,belowskip=6pt,
+  breaklines=true,breakatwhitespace=true}
+
+\input{tables/macros.tex}
+
+\newcommand{\dvec}{\mathbf d}
+\newcommand{\dhat}{\hat{\mathbf d}}
+\newcommand{\kk}{\mathbf k}
+\newcommand{\G}{\Gamma}
+\newcommand{\ok}{\textcolor{green!45!black}{\textbf{reproduced}}}
+\newcommand{\note}[1]{\textcolor{orange!80!black}{\textbf{#1}}}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{1.5em}
+\renewcommand{\arraystretch}{1.12}
+% report figures are numbered R1, R2, ... to avoid confusion with the paper's Figs. 1-4
+\renewcommand{\thefigure}{R\arabic{figure}}
+\renewcommand{\theequation}{R\arabic{equation}}
+
+\title{\textbf{Numerical reproduction of}\\[2pt]
+\emph{Topological quantization of the spin Hall effect in\\ two-dimensional paramagnetic semiconductors}\\[4pt]
+\large X.-L.~Qi, Y.-S.~Wu and S.-C.~Zhang, Phys.\ Rev.\ B \textbf{74}, 085308 (2006)}
+\author{Reproduction report accompanying the \texttt{qwz2006} code base (v1.0)}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We reproduce every quantitative result of Qi, Wu and Zhang~\cite{QWZ}, the paper that introduced
+the two-band lattice model now known as the \emph{QWZ model}.
+Starting only from the paper, we rebuild both lattice models (the quantum anomalous Hall model,
+Eq.~(7), and the two-dimensional Luttinger spin-Hall insulator, Eqs.~(12) and (18)), the $J=3/2$
+SO(5) Clifford algebra and the conserved pseudospin $\G^{12}$.
+We evaluate the Hall responses in five independent ways (Kubo formula, Eq.~(6), the paper's
+projector formula, a lattice skyrmion number and Fukui--Hatsugai--Suzuki Chern numbers).
+We regenerate Figs.~1--4, and we carry out the Laughlin--Halperin flux-insertion argument of
+Eqs.~(20)--(22) as an explicit real-time simulation.
+All of the paper's physical claims are confirmed:
+$2\pi\sigma_{xy}=\pm1,0$ (Eq.~8) to $10^{-12}$; $|\sigma^{\G}_{xy}|=2/\pi$ (Eq.~19); four
+chiral-in-spin edge states per boundary; transfer of $2n=4$ units of $\G^{12}$ and zero charge per
+flux quantum; an edge gap $\propto cV$ when mirror symmetry is broken; and a residual ballistic
+conductance $4e^2/h$.
+We identify and document four problems with the paper as printed.
+The kinetic term $\epsilon(\kk)$ is not given; we fix it from the figures.
+The Fig.~3 caption has $t/V$ and $V/t$ swapped.
+Eq.~(9) has the wrong sign of $(\mathbf S\cdot\kk)^2$.
+Eqs.~(17)/(19) carry a sign that contradicts the paper's own Eq.~(6), its edge-chirality
+statements and its Eq.~(22).
+Clearly marked extensions test robustness against disorder and show, in modern language, that
+the model's spin Chern number $2$ is $\mathbb Z_2$-trivial.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Summary of the reproduction}
+%=====================================================================
+
+Table~\ref{tab:checklist} lists every result of the paper next to the value obtained here.
+Section~\ref{sec:errata} discusses the inferred parameters and printed errors.
+Figures and equations of this report are numbered R1, R2, \dots; plain ``Fig.~1--4 and ``Eq.~(n) always refer to the paper.
+All numbers in this report are written to \path{results/data/*.json} by the code and inserted
+into the \LaTeX{} source by \path{scripts/make_report_tables.py}; none was typed by hand.
+
+\begin{table}[h]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Reproduction checklist. Units: $e=\hbar=a=1$; energies in units of the hopping $t$.}
+\label{tab:checklist}
+\begin{tabular}{L{2.5cm}L{4.2cm}L{5.4cm}L{2.5cm}}
+\toprule
+paper item & claim & this work & status\\
+\midrule
+Eqs.~(2)--(6), App.~A & Kubo formula $\Rightarrow$ skyrmion number, $\sigma_{xy}=-n/2\pi$
+  & Kubo, Eq.~(6), (A2), FHS and lattice skyrmion agree to $\le$\EqEightMaxDev & \ok\\
+Eq.~(5) & gap condition needs $V/t$ large & insulator iff $t/V<1/2$ for $0<e_s<4$ (Fig.~\ref{fig:eq8}b) & \ok\\
+Eq.~(8) & $2\pi\sigma_{xy}=1,-1,0$ & $+1,-1,0$ (Table~\ref{tab:eq8}) & \ok\\
+Fig.~1 & $c=1$, $e_s=3.7$, $n=1$ & $n=\FigOneN$ & \ok\\
+Fig.~2(a) & chiral edge states, $k_y=\pm0.16\pi$ & $k_y=\pm\FigTwoKy\,\pi$; left $v_y<0$, right $v_y>0$ & \ok\\
+Fig.~2(b) & edge density $\approx0.94$ on boundary site & $\FigTwoDens$ & \ok\\
+Eqs.~(9)--(15) & Clifford algebra, $\G^{12}$ conserved, block form & all to $\lesssim10^{-14}$ (Table~\ref{tab:lutt}) & \ok\ (\note{Eq.~9 sign})\\
+$S_z$ relation & $S_z=-\tfrac12\G^{12}-\G^{34}$ & exact & \ok\\
+Eq.~(19) & $\sigma^{\G}_{xy}=2/\pi$, $0<e_s<4$ & $\pi\sigma^{\G}_{xy}=-2.000000$ & \ok\ (\note{sign})\\
+Fig.~3 & 4 edge states per edge; $\G^{12}{=}{+}1$: $v_y>0$ on the left & 4 per edge; same chirality & \ok\ (\note{$V/t$})\\
+Eq.~(22) & $2\pi$ flux moves $n$ electrons of each $\G^{12}$ between the edges & $\Delta\G^{12}_L=\FluxBest$, $\Delta N_L\approx0$ (real time) & \ok\\
+Eq.~(23) & edge gap $E_{\rm edge}\propto cV$ & $E_{\rm edge}=\MirrorSlope\,cV$ & \ok\\
+Eq.~(24), Fig.~4 & residual $G=4e^2/h$ & $4e^2/h$ in the whole bulk gap & \ok\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{The paper in brief}
+%=====================================================================
+
+The paper asks whether the intrinsic spin Hall effect can be \emph{topologically quantized}, in
+the same sense as the integer quantum Hall effect.
+It proceeds in two steps.
+
+\paragraph{Quantum anomalous Hall (QAH) effect.}
+For the most general two-band Hamiltonian
+\begin{equation}
+H(\kk)=\epsilon(\kk)+V\,d_\alpha(\kk)\,\sigma^\alpha ,\qquad E_\pm=\epsilon\pm V|\dvec|,
+\label{eq:H2band}
+\end{equation}
+the Kubo formula gives (Eqs.~4 and 6 of~\cite{QWZ})
+\begin{equation}
+\sigma_{xy}=-\frac{1}{8\pi^2}\int_{\rm BZ}\!d^2k\;\dhat\cdot(\partial_x\dhat\times\partial_y\dhat)
+=-\frac{n}{2\pi},\qquad n\in\mathbb Z,
+\label{eq:eq6}
+\end{equation}
+whenever the band insulator condition $\min E_+>\max E_-$ (Eq.~5) holds.
+Here $n$ is the number of times $\dhat:T^2\to S^2$ covers the sphere, a skyrmion number.
+The concrete example (Eq.~7)
+\begin{equation}
+d_x=\sin k_y,\qquad d_y=-\sin k_x,\qquad d_z=c\,(2-\cos k_x-\cos k_y-e_s)
+\label{eq:qwz}
+\end{equation}
+has $2\pi\sigma_{xy}=+1$ for $0<e_s<2$, $-1$ for $2<e_s<4$, and $0$ otherwise (Eq.~8).
+On a ribbon it has $|n|$ chiral edge states per edge.
+
+\paragraph{Quantum spin Hall (QSH) effect.}
+The Luttinger Hamiltonian of $J=3/2$ holes, written with the five SO(5) Dirac matrices $\G^a$
+(Eq.~10), is confined to a symmetric quantum well.
+Mirror symmetry kills $\langle k_z\rangle$, so only $\G^{3,4,5}$ survive (Eq.~12).
+These commute with $\G^{12}=[\G^1,\G^2]/2i$, which therefore becomes a conserved, time-reversal-odd
+pseudospin.
+In the $\G^{12}$ eigenbasis the Hamiltonian splits into two time-reversed copies of
+Eq.~\eqref{eq:H2band}, with $\dvec\to\pm\dvec$ (Eq.~15).
+The $\G^{12}$ Hall conductivity $\sigma^{\G}_{xy}=\sigma^+_{xy}-\sigma^-_{xy}$ is quantized
+(Eq.~17).
+For the lattice regularisation (Eq.~18)
+\begin{equation}
+d_3=-\sqrt3\sin k_x\sin k_y,\qquad d_4=\sqrt3(\cos k_x-\cos k_y),\qquad d_5=2-e_s-\cos k_x-\cos k_y
+\label{eq:qsh}
+\end{equation}
+the paper finds $|\sigma^{\G}_{xy}|=2/\pi$ for $0<e_s<4$ (Eq.~19).
+The $d$-wave form factors wind twice, so $|n|=2$ in each sector.
+
+The remainder of the paper does three things.
+It traces the edge states through a Laughlin--Halperin flux insertion: $\G^{12}$ accumulates
+on the edges while the charge does not (Eq.~22).
+It shows that breaking the $z\to-z$ mirror symmetry couples the two sectors and opens an edge gap
+$\propto cV$ (Eq.~23).
+It predicts a residual two-terminal conductance $G=4e^2/h$ from the four pairs of edge channels
+(Eq.~24 and Fig.~4).
+
+%=====================================================================
+\section{Models, conventions and inferred parameters}\label{sec:models}
+%=====================================================================
+
+\subsection{Units and sign conventions}
+We use $e=\hbar=a=1$ exactly as the paper does, so $\sigma_{xy}=1/2\pi$ is one conductance quantum
+$e^2/h$.
+Energies are in units of the nearest-neighbour hopping $t=1$.
+For the occupied bands we define the Berry connection $\mathbf A=i\langle u|\nabla_{\kk}u\rangle$,
+the curvature $F=\partial_{k_x}A_y-\partial_{k_y}A_x$ and the Chern number $C=\frac1{2\pi}\int F$.
+For two bands the lower band has $F_-=\tfrac12\dhat\cdot(\partial_x\dhat\times\partial_y\dhat)$,
+so $C=n$.
+The paper's Kubo formula then gives
+\begin{equation}
+\sigma_{xy}=-\frac{C}{2\pi}\qquad(\text{paper's convention, }J_x=\sigma_{xy}E_y),
+\label{eq:sigmaC}
+\end{equation}
+consistent with Eq.~\eqref{eq:eq6}.
+All of these relations are verified numerically in the test suite.
+
+\subsection{The kinetic term}\label{sec:eps}
+The paper never writes $\epsilon(\kk)$; it only says that energies are measured in units of $t$
+and that $V/t$ must be large.
+The band edges of Figs.~2(a) and 3(a) determine it uniquely:
+\begin{equation}
+\epsilon(\kk)=-2t(\cos k_x+\cos k_y),
+\label{eq:eps}
+\end{equation}
+which is the lattice version of $\gamma_1k^2/2m$ (up to a constant).
+With $V=3t$, $c=1$ and $e_s=0.5$ the QAH bulk bands at $(0,0)$, $(\pi,0)$ and $(\pi,\pi)$ are
+$-4\pm1.5$, $\pm4.5$ and $4\pm10.5$.
+The ribbon spectrum therefore spans $[\FigTwoBandMin,\FigTwoBandMax]$, exactly the range of
+Fig.~2(a).
+The alternative $2t(2-\cos k_x-\cos k_y)$ would shift everything up by $4t$; it is ruled out by
+both figures.
+
+\subsection{The 2D Luttinger model and the $\G$ matrices}
+Following Ref.~24 of the paper~\cite{MNZ04} we use the basis $m=\tfrac32,\tfrac12,-\tfrac12,-\tfrac32$ and
+\begin{equation}
+\G^1=\tfrac{1}{\sqrt3}\{S_y,S_z\},\;
+\G^2=\tfrac{1}{\sqrt3}\{S_z,S_x\},\;
+\G^3=\tfrac{1}{\sqrt3}\{S_x,S_y\},\;
+\G^4=\tfrac{1}{\sqrt3}(S_x^2-S_y^2),\;
+\G^5=S_z^2-\tfrac54 .
+\end{equation}
+These satisfy $\{\G^a,\G^b\}=2\delta^{ab}$ and $\G^1\G^2\G^3\G^4\G^5=\GammaProduct$.
+One can show (and we verify) that $\sum_a d_a\G^a=-(\mathbf S\cdot\kk)^2+\tfrac54k^2$ for the
+$d_a$ of Eq.~(10).
+The lattice QSH model is $H=\epsilon(\kk)+V\sum_{\alpha=3}^5 d_\alpha(\kk)\G^\alpha$ with
+Eq.~\eqref{eq:qsh}.
+We construct the unitary $U$ of Eq.~(14) explicitly.
+It is unique up to phases, because the sign of $\G^1\cdots\G^5$ fixes which $\G^{12}$ block hosts
+$+\boldsymbol\sigma$ (Appendix~\ref{app:gamma}).
+
+\subsection{Inferred parameters and errata}\label{sec:errata}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=2pt]
+\item \textbf{Kinetic term} (not given): Eq.~\eqref{eq:eps}; see Sec.~\ref{sec:eps}.
+
+\item \textbf{Fig.~3 caption, ``$t/V=4$''.}
+Taken literally ($V=t/4$), the bulk indirect gap at $e_s=0.5$ is $\CaptionGapLiteral\,t$: a
+metal, with no in-gap Fermi level such as the quoted $\mu=-4.2t$.
+The text itself requires ``$t/V$ small''.
+With $V/t=4$ the gap is $\CaptionGapFixed\,t$, and every band edge of Fig.~3(a) is reproduced.
+At $k_y=0$ the bulk bands span $[-15.10,-5.43]$ and $[-2.07,15.10]$; at $k_y=\pi$ they span
+$[-15.10,-9.49]$ and $[13.99,18.00]$.
+The caption has $t/V$ and $V/t$ swapped.
+For comparison, Fig.~2's caption correctly reads $t/V=1/3$.
+
+\item \textbf{Sign in Eq.~(9).}
+The printed $+\frac{\gamma_2}{m}(\mathbf S\cdot\kk)^2$ does not give the eigenvalues of Eq.~(11):
+the residual in random tests is $\approx92$ energy units.
+Only the standard Luttinger form $-\frac{\gamma_2}{m}(\mathbf S\cdot\kk)^2$ reproduces Eq.~(11)
+and equals Eq.~(10) (residual $10^{-14}$); see Table~\ref{tab:lutt}.
+
+\item \textbf{Sign of $\sigma^{\G}_{xy}$ in Eqs.~(17) and (19).}
+In the $\G^{12}=+1$ block the vector $\dvec=(d_3,d_4,d_5)$ has skyrmion number $n_+=+2$ for
+$0<e_s<4$ (Appendix~\ref{app:dirac}).
+With the paper's own Eq.~(6), $\sigma^+_{xy}=-n_+/2\pi=-1/\pi$ and $\sigma^{\G}_{xy}=-2/\pi$.
+The paper's statement below Eq.~(19), ``for $\G^{12}=+1$ the $v_y>0$ state is on the left
+edge'', is the chirality of $n>0$; the QAH example has $n=-1$ with the left edge at $v_y<0$.
+Its Eq.~(22) puts $\G^{12}$ on the \emph{left} edge for $E_y>0$, which also requires
+$\sigma^{\G}_{xy}<0$ (Sec.~\ref{sec:flux}).
+The ``$=n/\pi$'' in Eq.~(17) contradicts ``$=-n/2\pi$'' in Eq.~(6), and Eq.~(19) inherits this
+sign.
+The magnitude $2/\pi$ and all the physics are unaffected.
+We report the sign that is consistent with Eqs.~(6) and (22).
+
+\item \textbf{Fig.~2(b) system size.}
+The caption says ``$50\times50$ lattice'' but the plotted axis runs over $i_x=1,\dots,20$.
+We use $L_x=50$ for panel (a) and $L_x=20$ for panel (b).
+The edge density is insensitive to $L_x$.
+
+\item \textbf{Eq.~(23).}
+We regularise $k_{x,y}\to\sin k_{x,y}$.
+Note that replacing $k_z$ by the c-number $c=\langle k_z\rangle$ makes $H_a$
+\emph{odd} under time reversal (the residual is $3.67$ in Table~\ref{tab:lutt}).
+For any real bound state $\langle k_z\rangle=0$ exactly, so Eq.~(23) is best read as a
+phenomenological $\G^{12}$-mixing term.
+Section~\ref{sec:mirror} shows that a time-reversal-\emph{symmetric} mixing term has the same
+effect.
+\end{enumerate}
+
+%=====================================================================
+\section{Numerical methods}\label{sec:methods}
+%=====================================================================
+
+\paragraph{Exact lattice representation.}
+Every Hamiltonian is stored as a finite Fourier sum $H(\kk)=\sum_{\mathbf R}T_{\mathbf R}e^{i\kk\cdot\mathbf R}$
+(module \texttt{fourier}).
+This yields $H(\kk)$, the current operators $J_i=\partial H/\partial k_i$ (Eq.~3) analytically,
+and the real-space hoppings for ribbons, all with no finite-difference error.
+The convention $\langle\mathbf r|H|\mathbf r+\mathbf R\rangle=T_{\mathbf R}$ is the physical
+one: a plane wave $e^{i\kk\cdot\mathbf r}$ sees $H(\kk)$.
+Edge chiralities computed on ribbons are therefore unambiguous.
+
+\paragraph{Kubo formula (Eq.~A2).}
+The second-to-last line of Eq.~(A2) holds for any number of bands:
+\begin{equation}
+\sigma_{xy}=-\frac{i}{\Omega}\sum_{\kk}\sum_{s,t}(n_t-n_s)
+\frac{\langle t|J_x|s\rangle\langle s|J_y|t\rangle}{(E_t-E_s)^2}
+=\frac{2}{\Omega}\sum_{\kk}\sum_{t\in\rm occ}\sum_{s\in\rm emp}
+\frac{{\rm Im}\,\langle t|J_x|s\rangle\langle s|J_y|t\rangle}{(E_s-E_t)^2},
+\label{eq:kubo}
+\end{equation}
+evaluated on an $N\times N$ grid with $\Omega=N^2$.
+Degenerate pairs never contribute, since $n_s=n_t$ for them.
+For the $\G^{12}$ (or $S_z$, $\G^{34}$) spin Hall conductivity, $J_x$ is replaced by
+$\tfrac12\{\G^{12},J_x\}$.
+This equals $J^+_x-J^-_x$ of Eq.~(16) because $[\G^{12},H]=0$.
+For gapped bands the integrand is smooth and periodic, so the rectangle rule converges
+exponentially.
+Independently, we also implement the last line of Eq.~(A2) literally, with
+$P_\pm=\tfrac12(1\pm\dhat\cdot\boldsymbol\sigma)$.
+
+\paragraph{Skyrmion number (Eq.~6).}
+Two routes.
+(i) Quadrature of $\dhat\cdot(\partial_x\dhat\times\partial_y\dhat)$, using the analytic
+derivative $\partial\dhat=(\partial\dvec-\dhat(\dhat\cdot\partial\dvec))/|\dvec|$.
+(ii) The Berg--L\"uscher geometric charge~\cite{BergLuscher}: the sum of the signed solid angles
+of the images of all lattice triangles, computed with the Van Oosterom--Strackee
+formula~\cite{Oosterom}.
+It is an exact integer once the grid resolves the texture.
+
+\paragraph{Chern numbers.}
+The Fukui--Hatsugai--Suzuki method~\cite{FHS} with determinant link variables over the occupied
+bands is gauge invariant and returns exact integers.
+For the QSH model it is applied to each $\G^{12}$ sector separately.
+
+\paragraph{Ribbons.}
+The system is open along $x$ ($i_x=1,\dots,L_x$, with $\psi=0$ at $i_x=0,L_x+1$) and periodic
+along $y$.
+Each Fermi-level crossing $E_m(k_y)=\mu$ is located by root finding.
+The state there is characterised by its edge (weight in the left half), its velocity
+$v_y=\langle\partial_{k_y}H\rangle$ (Hellmann--Feynman) and $\langle\G^{12}\rangle$ and
+$\langle S_z\rangle$.
+Degenerate pairs are resolved by diagonalising $\G^{12}$ and then $x$ inside the degenerate
+subspace.
+
+\paragraph{Real-time flux insertion.}
+On an $L_x\times L_y$ cylinder, threading flux $\Phi$ shifts $k_y\to k_y+\Phi/L_y$ (with the
+paper's orientation, $E_y>0$ as $\Phi$ grows).
+Each $k_y=2\pi j/L_y$ sector evolves independently under
+$i\partial_t\psi=H_{\rm ribbon}(k_y+\Phi(t)/L_y)\psi$.
+We fill all states with $E<\mu$ at $\Phi=0$.
+We then ramp $\Phi(t)=2\pi[\tau-\sin(2\pi\tau)/2\pi]$, $\tau=t/T$, which has a vanishing rate at
+both ends.
+Every occupied orbital is propagated with exact exponentials at the midpoint flux of each step,
+and we record the charge, $\G^{12}$, $S_z$ and $\G^{34}$ on each half of the cylinder.
+This is a direct numerical experiment: it assumes neither adiabaticity nor any labelling of edge
+branches.
+
+\paragraph{Transport.}
+For a clean ribbon the ballistic Landauer conductance is $G=(e^2/h)\times$ (number of
+right-moving modes at $\mu$).
+We count these modes from the ribbon bands.
+Independently, we compute the two-terminal transmission $T={\rm Tr}[\G_LG\G_RG^\dagger]$ with
+recursive Green's functions~\cite{FisherLee}.
+The lead self-energies come from Sancho--Rubio decimation~\cite{Sancho}.
+On-site disorder can be added either as a scalar potential or as random $\lambda_i\G^1$.
+
+%=====================================================================
+\section{Results}
+%=====================================================================
+
+\FloatBarrier
+\subsection{Fig.~1: skyrmion texture}
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{figures/fig1_skyrmion.pdf}
+\caption{Reproduction of Fig.~1: $\dhat(\kk)$ for model \eqref{eq:qwz} with $c=1$, $e_s=3.7$.
+(a) The three-dimensional arrow field over the Brillouin zone $[0,2\pi]^2$, as in the paper.
+(b) Top view; colour is $\hat d_z$, arrows show the in-plane part, and the dashed line is
+$\hat d_z=0$.
+$\dhat$ points to the north pole at the zone centre $(\pi,\pi)$ and to the south pole on the
+boundary, covering $S^2$ once: $n=\FigOneN$ (Eq.~6 quadrature).
+The Berg--L\"uscher lattice charge and the FHS Chern number are also exactly 1.}
+\label{fig:fig1}
+\end{figure}
+
+The texture in Fig.~\ref{fig:fig1} matches the paper's Fig.~1, including the location of the
+north pole at the centre of the plotted zone.
+At $e_s=3.7$ only the $M=(\pi,\pi)$ point has $d_z>0$.
+
+\FloatBarrier
+\subsection{Eq.~(8): quantized anomalous Hall conductivity}
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{figures/eq8_qah_phase.pdf}
+\caption{(a) $2\pi\sigma_{xy}$ of the QAH model versus $e_s$ ($c=1$, $V=3t$), computed four ways
+and compared with Eq.~(8).
+The narrow overshoots of the Kubo curve sit exactly at the gap closings $e_s=0,2,4$, where a
+$96\times96$ grid cannot resolve the Dirac cone.
+Away from them, all methods agree to machine precision.
+(b) Indirect gap $\min E_+-\max E_-$ in the $(e_s,t/V)$ plane.
+Eq.~(5) holds below the orange line; for $0<e_s<4$ the critical value is exactly $t/V=1/2$.
+The star is the Fig.~2 parameter point.}
+\label{fig:eq8}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{QAH Hall conductance $2\pi\sigma_{xy}$ (units $e^2/h$): Kubo on a $128^2$ grid, Eq.~(6)
+on $256^2$, lattice skyrmion number on $96^2$, FHS on $96^2$, and the indirect gap ($V=3t$).}
+\label{tab:eq8}
+\input{tables/tab_eq8.tex}
+\end{table}
+
+Table~\ref{tab:eq8} confirms Eq.~(8), with sign, at every sampled $e_s$.
+The test suite also checks the statement below Eq.~(A3) that $\sigma_{xy}$ does not depend on
+$\epsilon(\kk)$ or $V$ while Eq.~(5) holds.
+It does so for $V/t=3,10,\infty$ and $t/V=0.2$.
+Fig.~\ref{fig:eq8}(b) adds a quantitative version of the paper's ``when $V/t$ is large enough'':
+the insulator condition holds for $t/V<1/2$ throughout $0<e_s<4$.
+
+\FloatBarrier
+\subsection{Fig.~2: chiral edge states of the QAH model}
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=0.52\textwidth]{figures/fig2_qah_edge.pdf}
+\caption{Reproduction of Fig.~2 ($c=1$, $t/V=1/3$, $e_s=0.5$).
+(a) Ribbon spectrum for $L_x=50$.
+States are coloured as edge states when $>80\%$ of their weight lies within $L_x/4$ of one
+boundary.
+The dotted line is $\mu=-4.1t$; the arrows mark the two gapless edge excitations at
+$k_y=\pm\FigTwoKy\,\pi$ (paper: $\pm0.16\pi$).
+(b) $|\phi(i_x)|^2$ of these two states for $L_x=20$.}
+\label{fig:fig2}
+\end{figure}
+
+Fig.~\ref{fig:fig2} reproduces both panels quantitatively.
+The edge states cross $\mu=-4.1t$ at $k_y=\pm\FigTwoKy\,\pi$ with $|v_y|=\FigTwoV\,t$.
+The left-edge state moves with $v_y<0$ and the right-edge state with $v_y>0$, exactly as stated
+in the paper.
+The boundary-site density is $\FigTwoDens$, with $\FigTwoDensTwo$ on the next two sites,
+matching the profile of Fig.~2(b).
+
+\FloatBarrier
+\subsection{Luttinger algebra (Eqs.~9--15, 23)}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Numerical verification of the algebraic statements of Sec.~III (200 random momenta and
+$\gamma$'s for Eqs.~10--11).
+$\Theta=e^{-i\pi S_y}K$ is time reversal ($\Theta^2=-1$).
+The two large entries are the Eq.~(9) sign typo and the time-reversal breaking of Eq.~(23).}
+\label{tab:lutt}
+\input{tables/tab_luttinger.tex}
+\end{table}
+
+Every statement of Sec.~III of the paper holds to machine precision (Table~\ref{tab:lutt}).
+This includes the relation $S_z=-\frac12\G^{12}-\G^{34}$, quoted from Ref.~24 of the paper,
+which holds with the Murakami--Nagaosa--Zhang $\G$ matrices.
+The unitary of Eq.~(14) exists with $+\boldsymbol\sigma$ in the $\G^{12}=+1$ block, as written in
+the paper (Appendix~\ref{app:gamma}).
+
+\paragraph{Why the lattice regularisation is needed.}
+For the continuum model, Eq.~(12),
+\[
+\dhat\;\xrightarrow{k\to\infty}\;\Big(-\tfrac{\sqrt3}{2}\sin2\theta,\;-\tfrac{\sqrt3}{2}\cos2\theta,\;\tfrac12\Big),
+\]
+which depends on the direction $\theta$ of $\kk$, so $\mathbb R^2$ does not compactify.
+Integrating Eq.~(6) over a disk of radius 400 gives $n=\ContPos$ for $e_s>0$ and
+$n=\ContNeg$ for $e_s<0$.
+These are the caps $-1<\hat d_z<\frac12$ and $\frac12<\hat d_z<1$, each covered twice.
+The jump at $e_s=0$ is the integer 2, but the values themselves are not integers.
+Only Eq.~(18), which adds the $(\pi,\pi)$ point, produces integer charges.
+
+\FloatBarrier
+\subsection{Eq.~(19): quantized $\G^{12}$ spin Hall conductivity}
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{figures/eq19_spin_hall.pdf}
+\caption{(a) $\pi\sigma^{\G}_{xy}$ (Kubo with $J^{\G}_x=\frac12\{\G^{12},J_x\}$, in the $J=3/2$
+basis), the FHS sector Chern numbers, and the charge Hall conductance (identically zero by time
+reversal), for $V=4t$.
+(b) The conventional $S_z$ spin Hall conductivity is not quantized.
+It splits as $\sigma^{S_z}=-\frac12\sigma^{\G}-\sigma^{\G^{34}}$: a quantized ``conserved'' part
+and a non-universal ``precession'' part, as discussed in the paper below Eq.~(22).}
+\label{fig:eq19}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Spin Hall responses of the lattice Luttinger model, $V=4t$ ($128^2$ grid; FHS on $96^2$).}
+\label{tab:eq19}
+\input{tables/tab_eq19.tex}
+\end{table}
+
+The magnitude $|\sigma^{\G}_{xy}|=2/\pi$ for $0<e_s<4$ (Eq.~19) is reproduced exactly
+(Table~\ref{tab:eq19}).
+The sign is $-2/\pi$ in the convention of Eq.~(6), for the reasons given in Sec.~\ref{sec:errata}.
+The sectors carry $C_\pm=\pm2$.
+The $d$-wave form factors wind twice, which is why the charge is twice that of the $p$-wave QAH
+example, as the paper notes.
+
+\FloatBarrier
+\subsection{Fig.~3: helical edge states of the QSH model}
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{figures/fig3_qsh_edge.pdf}
+\caption{Reproduction of Fig.~3 ($e_s=0.5$, $V/t=4$, $L_x=50$; see Sec.~\ref{sec:errata} for
+the caption's $t/V$).
+(a) Ribbon spectrum.
+Every edge branch is doubly degenerate: solid is $\{\G^{12}{=}{+}1$ left, $\G^{12}{=}{-}1$
+right$\}$ and dashed is $\{\G^{12}{=}{+}1$ right, $\G^{12}{=}{-}1$ left$\}$.
+Filled (open) circles at $\mu=-4.2t$ mark edge states with $v_y>0$ ($v_y<0$), which become
+particle (hole) excitations under flux insertion.
+(b) Edge channels drawn from the computed crossings ($\times2$ = two channels).}
+\label{fig:fig3}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{All Fermi-level edge states of Fig.~\ref{fig:fig3} ($\mu=-4.2t$, $L_x=50$, $J=3/2$ basis).}
+\label{tab:fig3}
+\input{tables/tab_fig3.tex}
+\end{table}
+
+The band edges, edge branches and in-gap Fermi points of Fig.~3(a) are reproduced
+(Fig.~\ref{fig:fig3}).
+The crossings lie at $k_y/2\pi=\pm\FigThreeKa$ and $\pm\FigThreeKb$.
+Reading the published figure gives roughly $-0.16$ and $+0.10$ for the filled circles; ours are at
+$-0.18$ and $+0.08$, within the accuracy of reading a printed plot.
+Table~\ref{tab:fig3} confirms the paper's description.
+There are four edge states on each boundary.
+On the left edge the $\G^{12}=+1$ states move with $v_y>0$ and the $\G^{12}=-1$ states with
+$v_y<0$; the right edge is the mirror image.
+The edge states carry $\langle S_z\rangle$ far from $\pm\frac32$, a direct display of the
+non-conserved $\G^{34}$ part of $S_z$.
+
+\paragraph{A finite-size detail.}
+Inside one $\G^{12}$ sector, the counter-propagating branches on the two edges cross at exactly
+$E=-3t$, $k_y=\pm0.115\times2\pi$.
+On a finite ribbon they hybridise.
+The splitting falls exponentially with width: $3.7\times10^{-3}t$ at $L_x=12$ and
+$1.6\times10^{-5}t$ at $L_x=20$.
+It is irrelevant physically, but a mode count evaluated at exactly $\mu=-3t$ returns zero.
+Our energy grids avoid this point.
+
+\FloatBarrier
+\subsection{Eqs.~(20)--(22): Laughlin--Halperin flux insertion in real time}\label{sec:flux}
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{figures/flux_insertion.pdf}
+\caption{Real-time adiabatic insertion of one flux quantum through a $\FluxLx\times\FluxLy$ QSH
+cylinder ($\mu=-4.2t$, ramp time $T=\FluxT/t$).
+(a) Charge and $\G^{12}$ accumulated on the left and right halves: $\G^{12}$ moves from the right
+edge to the left, while the charge on each half returns to zero.
+(b) On the left half, $\Delta S_z=-\frac12\Delta\G^{12}-\Delta\G^{34}$; only the $\G^{12}$ part is
+quantized.
+(c) Site-resolved changes after $\Phi=2\pi$, all localised at the edges.}
+\label{fig:flux}
+\end{figure}
+
+For the QAH model (Laughlin's original setting), one flux quantum transfers exactly one electron
+from the left edge to the right: $\Delta N_L=\FluxQAHdNL$ and $\Delta N_R=\FluxQAHdNR$.
+This agrees with $\sigma_{xy}=+1/2\pi$, since $\Delta N_R=2\pi\sigma_{xy}$.
+
+For the QSH model (Fig.~\ref{fig:flux}), the $\FluxLx\times\FluxLy$ cylinder gives
+$\Delta\G^{12}_L=\FluxGL$, $\Delta\G^{12}_R=\FluxGR$ and $|\Delta N_L|=\FluxNL$.
+This is the content of Eq.~(22): the left edge gains $n=2$ electrons with $\G^{12}=+1$ and loses
+$n=2$ with $\G^{12}=-1$, for $\Delta\G^{12}_L=+2n=+4$ and no net charge.
+The sign fixes the sign of $\sigma^{\G}_{xy}$.
+The total $\G^{12}$ crossing a vertical cut is $\sigma^{\G}_{xy}\int E_y\,dt\,L_y=2\pi\sigma^{\G}_{xy}$,
+so $\Delta\G^{12}_L=-2\pi\sigma^{\G}_{xy}=+4$ requires $\sigma^{\G}_{xy}=-2/\pi$.
+Counting the Fermi-level crossings of Table~\ref{tab:fig3} with weight ${\rm sgn}(v_y)$ gives
+exactly the same per-edge, per-sector numbers $\{(L,+):+2,\,(L,-):-2,\,(R,+):-2,\,(R,-):+2\}$.
+
+\begin{table}[!htbp]
+\centering\small
+\begin{minipage}{0.36\textwidth}\centering
+\input{tables/tab_flux_ad.tex}\\[3pt]
+(a) adiabaticity, $16\times16$
+\end{minipage}\hfill
+\begin{minipage}{0.6\textwidth}\centering
+\input{tables/tab_flux_fs.tex}\\[3pt]
+(b) finite size, $T=50/t$
+\end{minipage}
+\caption{Convergence of the real-time pump.
+(a) The result is in the adiabatic limit once $T\gtrsim25/t$.
+(b) The residual deviation from 4 is a finite-size effect and vanishes for larger cylinders.}
+\label{tab:flux}
+\end{table}
+
+\paragraph{Where the last 0.2\% goes.}
+On the $24\times24$ cylinder, $\Delta\G^{12}_L$ falls short of 4 by $0.0086$.
+Table~\ref{tab:flux} shows that this is not a failure of adiabaticity.
+After the shift by one $k_y$ step ($2\pi/L_y$), one hole sits at $-5.10t$, close to the bulk band
+edge, where the edge state is less localised and leaks $0.4\%$ of its weight into the other half.
+A direct particle--hole count with the eigenstates at $k_{j+1}$ reproduces $3.991368$ to all
+digits.
+The deviation disappears as $L_x$ grows (better localisation) or $L_y$ grows (smaller momentum
+step).
+The $40\times48$ cylinder gives $\Delta\G^{12}_L=\FluxBest$ and $\Delta S_{z,L}=\FluxBestSz$.
+For the edge accumulation to be quantized, the momentum step must satisfy $v_y\,2\pi/L_y\ll E_g$.
+Otherwise the pumped particle or hole is pushed out of the gap.
+The accumulated physical spin, $\Delta S_{z,L}\to-1.5$, agrees with
+$\sum{\rm sgn}(v_y)\langle S_z\rangle=\FluxSzPred$ over the left-edge Fermi states.
+It is not quantized: it is the conserved part $-\frac12\Delta\G^{12}=-2$ plus the precession
+part $-\Delta\G^{34}=+0.5$.
+
+\FloatBarrier
+\subsection{Eq.~(23): breaking the mirror symmetry}\label{sec:mirror}
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{figures/mirror_breaking.pdf}
+\caption{(a) Ribbon spectrum ($L_x=40$) with the mirror-breaking term of Eq.~(23), $c=0.1$.
+Left- and right-edge branches are degenerate, so their curves overlap; an edge gap (shaded)
+opens around $-3t$ while edge states persist elsewhere in the bulk gap.
+(b) Edge gap versus $cV$ for Eq.~(23), and versus $\lambda$ for a time-reversal-symmetric term
+$\lambda\G^1$ (an extension).
+(c) Once $\G^{12}$ is no longer conserved, $\sigma^{\G}_{xy}$ is no longer quantized.}
+\label{fig:mirror}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Edge gap with the mirror-breaking term ($V=4t$, $L_x=40$).
+The value at $c=0$ ($\MirrorFloor$) is the resolution floor of a gapless spectrum on a finite
+$k_y$ mesh.}
+\label{tab:mirror}
+\input{tables/tab_mirror.tex}
+\end{table}
+
+The paper's claims are confirmed (Fig.~\ref{fig:mirror}, Table~\ref{tab:mirror}).
+Because $\{\G^{12},H_a\}=0$, $H_a$ couples the left- and right-moving states on each edge.
+It opens an edge gap $E_{\rm edge}=\MirrorSlope\,cV$, linear for small $c$, while the bulk stays
+gapped.
+For $\mu$ inside the edge gap the ribbon is a full insulator.
+For $\mu$ in the bulk gap but outside the edge gap ($\mu=-4.2t$, say), gapless edge states
+remain, exactly as the paper says.
+
+%---------------------------------------------------------------------
+\FloatBarrier
+\subsection{Fig.~4 and Eq.~(24): residual ballistic conductance}
+
+\begin{figure}[!htbp]
+\centering\includegraphics[width=\textwidth]{figures/fig4_conductance.pdf}
+\caption{(a) Two-terminal conductance of a clean QSH ribbon ($L_x=\FigFourLx$, $V=4t$,
+$e_s=0.5$) in units of $4e^2/h$.
+Grey staircase: exact mode count.
+Orange: the same smeared at $k_BT=0.35t$, which reproduces the smooth schematic of the paper's
+Fig.~4.
+Circles: RGF transmission.
+The plateau $G_{\rm res}=4e^2/h$ fills the bulk gap $E_g$ (shaded).
+(b) Extension: disorder-averaged conductance at $\mu=-4.2t$ ($L_x=\DisLx$, length
+$\DisLy$, $\DisN$ samples per point).}
+\label{fig:fig4}
+\end{figure}
+
+Throughout the bulk gap $[\FigFourLo,\FigFourHi]\,t$ the clean conductance is exactly
+$4e^2/h$: four right-moving channels, two on each edge.
+This is Eq.~(24).
+The RGF transmission and the mode count agree to $\FigFourRGFdev$ (in units of $e^2/h$).
+Outside the gap the conductance grows with the number of bulk subbands, as in the paper's
+schematic.
+For comparison, the QAH ribbon in its gap gives $G=e^2/h$.
+
+%=====================================================================
+\section{Discussion}
+%=====================================================================
+
+\FloatBarrier
+\subsection{Robustness and the $\mathbb Z_2$ perspective (beyond the paper)}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Disorder-averaged conductance (units $e^2/h$) at $\mu=-4.2t$; mean $\pm$ standard error.}
+\label{tab:dis}
+\input{tables/tab_disorder.tex}
+\end{table}
+
+The paper argues that the quantization is protected by the bulk gap and ``is not significantly
+dependent on the mobility''.
+Table~\ref{tab:dis} tests this directly.
+On-site potential disorder conserves $\G^{12}$ and preserves time reversal.
+It cannot backscatter the chiral channels within a sector, and the plateau stays at
+$4.000\,e^2/h$ up to $W\approx6t$, i.e.\ almost twice the bulk gap.
+
+A different, equally time-reversal-symmetric perturbation, random $\lambda_i\G^1$, mixes the two
+$\G^{12}$ sectors and destroys the plateau.
+The clean analogue $\lambda\G^1$ opens an edge gap $\simeq\sqrt3\,\lambda$
+(fitted slope $\LambdaSlope$; Fig.~\ref{fig:mirror}b).
+This is what we now understand as the $\mathbb Z_2$ classification of time-reversal-invariant
+insulators, developed by Kane and Mele~\cite{KaneMeleZ2} at the same time as this work.
+Each edge here carries \emph{two} Kramers pairs (spin Chern number
+$C_s=(C_+-C_-)/2=2$), and $\nu=C_s\bmod2=0$~\cite{ShengSpinChern}.
+Equivalently, the model is inversion symmetric with the trivial parity operator ($H(\kk)=H(-\kk)$),
+so the Fu--Kane parity formula~\cite{FuKane} gives $\nu=0$ immediately.
+The quantization found by Qi, Wu and Zhang is therefore protected by the conserved $\G^{12}$, which
+mirror symmetry enforces, not by time reversal alone.
+This is the same message the paper conveys with Eq.~(23).
+
+Shortly afterwards, Bernevig, Hughes and Zhang~\cite{BHZ} proposed HgTe/CdTe wells, one of the
+material classes listed in the paper's conclusions.
+In those wells the band inversion of the $E1$/$H1$ subbands gives $C_s=1$, a single Kramers pair
+per edge, and $\nu=1$.
+The experiment of K\"onig \emph{et al.}~\cite{Konig} accordingly observed a residual conductance
+close to $2e^2/h$ rather than the $4e^2/h$ predicted for the $d$-wave model studied here.
+
+\FloatBarrier
+\subsection{Limits of this reproduction}
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+\item Fig.~4 of the paper is a schematic in arbitrary units.
+We reproduce its content (plateau at $4e^2/h$, rise outside the gap) with a concrete ribbon.
+The absolute heights outside the gap depend on the width.
+\item The paper's estimate of the HgTe gap ($\sim10$\,meV, from Ref.~27 of the paper) is quoted,
+not computed; no $\mathbf k\cdot\mathbf p$ subband calculation is attempted here.
+\item The four printed problems of Sec.~\ref{sec:errata} are resolved by internal consistency and
+by quantitative agreement with the published figures.
+Where a choice was needed, both alternatives were computed.
+\end{itemize}
+
+%=====================================================================
+\section{Code base}
+%=====================================================================
+
+\paragraph{Layout.}
+\begin{lstlisting}
+qwz/fourier.py    exact Fourier representation of H(k), currents, ribbon hoppings
+qwz/matrices.py   Pauli, spin-3/2, SO(5) Gamma matrices, time reversal, U of Eq. (14)
+qwz/models.py     QAHModel (Eq. 7), QSHModel (Eqs. 12/15/18 + Eq. 23), continuum Luttinger
+qwz/topology.py   Kubo (Eq. A2), projector form, Eq. (6), Berg-Luscher, FHS
+qwz/strip.py      ribbons, spectra, Fermi-level crossings, edge resolution
+qwz/pump.py       spectral-flow count (Eq. 22) and real-time flux insertion
+qwz/transport.py  mode counting and RGF Landauer transmission with disorder
+scripts/          one script per result + run_all.py + make_report_tables.py
+tests/            36 pytest tests (~10 s)
+results/          figures (pdf/png), data (json), tables (tex)
+\end{lstlisting}
+
+\paragraph{Running.}
+\begin{lstlisting}
+pip install -r requirements.txt
+python -m pytest -q tests            # 36 tests, ~10 s
+python scripts/run_all.py            # everything, ~15 min on 2 cores
+QWZ_FAST=1 python scripts/run_all.py # smaller systems, a few minutes
+\end{lstlisting}
+
+\paragraph{Minimal example.}
+\begin{lstlisting}[language=Python]
+from qwz.models import QAHModel, QSHModel
+from qwz.topology import kubo_sigma_xy, fhs_chern
+import numpy as np
+m = QAHModel(es=0.5)                          # Eq. (7), V = 3t
+print(2*np.pi*kubo_sigma_xy(m.h, 96))        # +1.0  (Eq. 8)
+q = QSHModel(es=0.5)                          # Eq. (18), V = 4t, J=3/2 basis
+print(np.pi*kubo_sigma_xy(q.h, 96, nocc=2,
+                         spin_op=q.Gamma12))  # -2.0 (Eq. 19)
+\end{lstlisting}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Where each result of the paper is produced.}
+\begin{tabular}{lll}
+\toprule
+paper & script & output stem\\
+\midrule
+Fig.~1 & \texttt{fig1\_skyrmion.py} & \texttt{fig1\_skyrmion}\\
+Eqs.~(2)--(8), (A1)--(A3) & \texttt{eq8\_qah\_phase.py} & \texttt{eq8\_qah\_phase}\\
+Fig.~2 & \texttt{fig2\_qah\_edge.py} & \texttt{fig2\_qah\_edge}\\
+Eqs.~(9)--(15), (23) algebra & \texttt{luttinger\_checks.py} & \texttt{luttinger\_checks.json}\\
+Eqs.~(16)--(19) & \texttt{eq19\_spin\_hall.py} & \texttt{eq19\_spin\_hall}\\
+Fig.~3 & \texttt{fig3\_qsh\_edge.py} & \texttt{fig3\_qsh\_edge}\\
+Eqs.~(20)--(22) & \texttt{flux\_insertion.py} & \texttt{flux\_insertion}\\
+Eq.~(23) & \texttt{mirror\_breaking.py} & \texttt{mirror\_breaking}\\
+Fig.~4, Eq.~(24) & \texttt{fig4\_conductance.py} & \texttt{fig4\_conductance}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\appendix
+%=====================================================================
+\section{From the Kubo formula to Eq.~(6)}\label{app:kubo}
+%=====================================================================
+Start from Eq.~(A2) of the paper.
+After the Matsubara sum,
+\begin{equation}
+Q_{xy}(i\nu_m)=\frac1\Omega\sum_{\kk}\sum_{s,t}\frac{{\rm tr}[J_xP_sJ_yP_t]}{i\nu_m-E_s+E_t}\,(n_t-n_s).
+\end{equation}
+Continuing $i\nu_m\to\omega+i\delta$ and expanding to first order in $\omega$,
+$1/(\omega-\Delta)=-1/\Delta-\omega/\Delta^2+\dots$ with $\Delta=E_s-E_t$.
+The $\omega^0$ term is real and symmetric under $x\leftrightarrow y$; it is cancelled by the
+diamagnetic contribution (gauge invariance) and does not enter the Hall response.
+Hence
+\begin{equation}
+\sigma_{xy}=\lim_{\omega\to0}\frac{i}{\omega}Q_{xy}(\omega+i\delta)
+=-\frac{i}{\Omega}\sum_{\kk}\sum_{s,t}(n_t-n_s)\frac{{\rm tr}[J_xP_sJ_yP_t]}{(E_t-E_s)^2}.
+\end{equation}
+Writing ${\rm tr}[J_xP_sJ_yP_t]=\langle t|J_x|s\rangle\langle s|J_y|t\rangle$ and pairing $(s,t)$
+with $(t,s)$, whose trace is the complex conjugate, gives Eq.~\eqref{eq:kubo}.
+The interband Berry curvature of an occupied band $t$ is
+$F_t=-2\,{\rm Im}\sum_{s\neq t}\langle t|\partial_xH|s\rangle\langle s|\partial_yH|t\rangle/(E_t-E_s)^2$.
+Occupied--occupied pairs cancel, so
+\begin{equation}
+\sigma_{xy}=-\frac1\Omega\sum_{\kk}\sum_{t\in\rm occ}F_t(\kk)\;\xrightarrow{\Omega\to\infty}\;
+-\frac{1}{(2\pi)^2}\int d^2k\sum_{t\in\rm occ}F_t=-\frac{C}{2\pi}.
+\end{equation}
+For $H=\epsilon+V\dvec\cdot\boldsymbol\sigma$ the lower band has
+$F_-=\frac12\dhat\cdot(\partial_x\dhat\times\partial_y\dhat)$: the Berry phase of a spin-$\frac12$
+anti-aligned with $\dhat$ is half the enclosed solid angle.
+This gives Eq.~\eqref{eq:eq6}, and $\epsilon(\kk)$ and $V$ drop out.
+The numerics confirm $C=n$ and $\sigma_{xy}=-n/2\pi$ at every point of Table~\ref{tab:eq8}.
+
+%=====================================================================
+\section{Counting Dirac points: Eqs.~(8) and (19) analytically}\label{app:dirac}
+%=====================================================================
+The degree of $\dhat:T^2\to S^2$ can be counted at the zeros $K$ of the in-plane part
+$(d_1,d_2)$.
+Each zero has a winding (vorticity) $w_K$ and a mass $m_K=d_3(K)$, and since $\sum_Kw_K=0$ on the
+torus,
+\begin{equation}
+n=\tfrac12\sum_Kw_K\,{\rm sgn}\,m_K .
+\end{equation}
+\emph{QAH, Eq.~\eqref{eq:qwz}.}
+The zeros are $\Gamma,X,Y,M$ with $w=+1,-1,-1,+1$ and $m/c=-e_s,\,2-e_s,\,2-e_s,\,4-e_s$.
+Then $n=\frac12[{\rm sgn}(-e_s)-2\,{\rm sgn}(2-e_s)+{\rm sgn}(4-e_s)]$: $-1$ for $0<e_s<2$, $+1$
+for $2<e_s<4$, $0$ otherwise.
+With $\sigma_{xy}=-n/2\pi$ this is Eq.~(8), signs included.
+
+\emph{QSH, Eq.~\eqref{eq:qsh}, $\G^{12}=+1$ block.}
+$(d_3,d_4)$ vanishes only at $\Gamma$ and $M$, with quadratic winding $w_\Gamma=-2$ and $w_M=+2$
+(note $d_4\simeq\mp\frac{\sqrt3}{2}(q_x^2-q_y^2)$ at $\Gamma$ and $M$).
+The masses are $d_5=-e_s$ and $4-e_s$, so
+$n_+=\frac12[-2\,{\rm sgn}(-e_s)+2\,{\rm sgn}(4-e_s)]=2$ for $0<e_s<4$ and $0$ otherwise.
+Hence $\sigma^+_{xy}=-1/\pi$, $\sigma^-_{xy}=+1/\pi$ and $\sigma^{\G}_{xy}=-2/\pi$.
+
+%=====================================================================
+\section{Explicit $\G$ matrices and the unitary of Eq.~(14)}\label{app:gamma}
+%=====================================================================
+In the basis $(\frac32,\frac12,-\frac12,-\frac32)$ both $\G^{12}={\rm diag}(-1,1,-1,1)$ and
+$\G^{34}={\rm diag}(-1,-1,1,1)$ are diagonal, which makes $S_z=-\frac12\G^{12}-\G^{34}$ evident.
+The conserved pseudospin $\G^{12}=+1$ thus groups the heavy hole $m=-\frac32$ with the light hole
+$m=+\frac12$; $\G^{12}=-1$ groups $m=+\frac32$ with $m=-\frac12$.
+The relation $\G^1\G^2\G^3\G^4\G^5=-1$ gives $\G^3\G^4\G^5=i\G^{12}$.
+On the $\G^{12}=+1$ subspace $\G^3\G^4\G^5=+i=\sigma_x\sigma_y\sigma_z$, so there
+$(\G^3,\G^4,\G^5)\cong(\sigma_x,\sigma_y,\sigma_z)$; on the $-1$ subspace they are
+$\cong-(\sigma_x,\sigma_y,\sigma_z)$.
+This is exactly Eq.~(14).
+The function \path{qwz.matrices.block_diagonalising_unitary} constructs $U$ by
+(i) diagonalising $\G^{12}$,
+(ii) diagonalising $\pm\G^5$ inside each block, and
+(iii) fixing the relative phase so that $\pm\G^3\to\sigma_x$.
+Then $\G^4\to\pm\sigma_y$ follows automatically.
+The resulting $U$ (columns in the order of Eq.~14) is
+\begin{equation}
+U=\begin{pmatrix}0&0&0&i\\0&-i&0&0\\0&0&1&0\\1&0&0&0\end{pmatrix}.
+\end{equation}
+
+%=====================================================================
+\begin{thebibliography}{99}\small
+\bibitem{QWZ} X.-L. Qi, Y.-S. Wu, and S.-C. Zhang, Phys.\ Rev.\ B \textbf{74}, 085308 (2006).
+\bibitem{MNZ04} S. Murakami, N. Nagaosa, and S.-C. Zhang, Phys.\ Rev.\ B \textbf{69}, 235206 (2004).
+\bibitem{Luttinger} J. M. Luttinger, Phys.\ Rev.\ \textbf{102}, 1030 (1956).
+\bibitem{TKNN} D. J. Thouless, M. Kohmoto, M. P. Nightingale, and M. den Nijs, Phys.\ Rev.\ Lett.\ \textbf{49}, 405 (1982).
+\bibitem{Haldane} F. D. M. Haldane, Phys.\ Rev.\ Lett.\ \textbf{61}, 2015 (1988).
+\bibitem{Laughlin} R. B. Laughlin, Phys.\ Rev.\ B \textbf{23}, 5632 (1981); B. I. Halperin, Phys.\ Rev.\ B \textbf{25}, 2185 (1982).
+\bibitem{FHS} T. Fukui, Y. Hatsugai, and H. Suzuki, J.\ Phys.\ Soc.\ Jpn.\ \textbf{74}, 1674 (2005).
+\bibitem{BergLuscher} B. Berg and M. L\"uscher, Nucl.\ Phys.\ B \textbf{190}, 412 (1981).
+\bibitem{Oosterom} A. Van Oosterom and J. Strackee, IEEE Trans.\ Biomed.\ Eng.\ \textbf{BME-30}, 125 (1983).
+\bibitem{FisherLee} D. S. Fisher and P. A. Lee, Phys.\ Rev.\ B \textbf{23}, 6851 (1981).
+\bibitem{Sancho} M. P. L\'opez Sancho, J. M. L\'opez Sancho, and J. Rubio, J.\ Phys.\ F \textbf{15}, 851 (1985).
+\bibitem{KaneMeleZ2} C. L. Kane and E. J. Mele, Phys.\ Rev.\ Lett.\ \textbf{95}, 226801 (2005); \textbf{95}, 146802 (2005).
+\bibitem{ShengSpinChern} D. N. Sheng, Z. Y. Weng, L. Sheng, and F. D. M. Haldane, Phys.\ Rev.\ Lett.\ \textbf{97}, 036808 (2006).
+\bibitem{FuKane} L. Fu and C. L. Kane, Phys.\ Rev.\ B \textbf{76}, 045302 (2007).
+\bibitem{BHZ} B. A. Bernevig, T. L. Hughes, and S.-C. Zhang, Science \textbf{314}, 1757 (2006).
+\bibitem{Konig} M. K\"onig, S. Wiedmann, C. Br\"une, A. Roth, H. Buhmann, L. W. Molenkamp, X.-L. Qi, and S.-C. Zhang, Science \textbf{318}, 766 (2007).
+\end{thebibliography}
+
+\end{document}

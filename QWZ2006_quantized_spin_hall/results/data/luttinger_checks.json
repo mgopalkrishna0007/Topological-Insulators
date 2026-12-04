@@ -1,0 +1,84 @@
+{
+  "clifford_max_violation": 0.0,
+  "G1G2G3G4G5": -1.0,
+  "max|H_Gamma - H_Luttinger(minus sign)|": 1.4210854715202004e-14,
+  "max|eig - Eq.(11)|": 2.842170943040401e-14,
+  "max|eig(H with + sign as printed in Eq.9) - Eq.(11)|": 91.90949264253882,
+  "max|[G12, G_alpha]|, alpha=3,4,5": 0.0,
+  "max|{G12, G_a}|, a=1,2 (Eq. 23)": 0.0,
+  "|[G12, H_2D(k)]| (random k)": 0.0,
+  "Eq14_G12": 0.0,
+  "Eq14_Galpha": 0.0,
+  "max offdiag block of H_2D in Eq.(15) basis": 0.0,
+  "max|upper block - (eps + V d.sigma)|": 0.0,
+  "max|lower block - (eps - V d.sigma)|": 0.0,
+  "U": {
+    "real": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        -0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        -0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.0
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.0
+      ]
+    ],
+    "imag": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    ]
+  },
+  "max|Sz + G12/2 + G34|": 0.0,
+  "TR: max|Theta G_a Theta^-1 - G_a|": 4.440892098500626e-16,
+  "TR: max|Theta G12 Theta^-1 + G12|": 4.440892098500626e-16,
+  "Theta^2": -1.0000000000000002,
+  "TR of H_2D: max|Theta H(k) Theta^-1 - H(-k)|": 3.552713678800501e-15,
+  "TR of H_2D + H_a(Eq.23): max|Theta H(k) Theta^-1 - H(-k)|": 3.6736669935459383,
+  "TR of H_2D + lam*G1: max|Theta H(k) Theta^-1 - H(-k)|": 3.552713678800501e-15,
+  "continuum_Eq12_skyrmion_number": {
+    "-1.0": -0.4999953125237094,
+    "-0.5": -0.49999765625684606,
+    "0.5": 1.4999976562410962,
+    "1.0": 1.4999953124771952,
+    "2.0": 1.4999906249148538
+  },
+  "continuum_note": "For e_s>0 the continuum texture covers the cap -1 < dhat_z < 1/2 twice (n -> 3/2); for e_s<0 the cap 1/2 < dhat_z < 1 twice (n -> -1/2). Only the lattice regularisation (18) compactifies k-space and gives integers."
+}

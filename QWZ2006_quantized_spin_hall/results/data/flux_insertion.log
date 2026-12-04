@@ -1,0 +1,16 @@
+QAH done in 21.0s: dN_L = -1.000000, dN_R = +1.000000
+QSH done in 72.0s
+  Delta   n: left +0.000000  right +0.000000
+  Delta G12: left +3.991368  right -3.991368
+  Delta  Sz: left -1.489530  right +1.489530
+  Delta G34: left -0.506154  right +0.506154
+  spectral-flow prediction: {('L', 1): 2, ('R', -1): 2, ('L', -1): -2, ('R', 1): -2}  Sz_L(pred) = -1.5000
+  adiabaticity T=  12.5 (Lx=Ly=16): dG12_L = +3.988753
+  adiabaticity T=  25.0 (Lx=Ly=16): dG12_L = +3.991850
+  adiabaticity T=  50.0 (Lx=Ly=16): dG12_L = +3.991857
+  adiabaticity T= 100.0 (Lx=Ly=16): dG12_L = +3.991857
+  finite size Lx= 16 Ly= 16: dG12_L = +3.991857, dSz_L = -1.490136, dN_L = +8.47e-12
+  finite size Lx= 24 Ly= 24: dG12_L = +3.991367, dSz_L = -1.489356, dN_L = +1.89e-11
+  finite size Lx= 40 Ly= 24: dG12_L = +3.999867, dSz_L = -1.499670, dN_L = +2.01e-11
+  finite size Lx= 24 Ly= 48: dG12_L = +3.999458, dSz_L = -1.499346, dN_L = +3.57e-11
+  finite size Lx= 40 Ly= 48: dG12_L = +4.000000, dSz_L = -1.499994, dN_L = +3.77e-11
