@@ -1,0 +1,683 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,frame=single,framerule=0.3pt,
+        backgroundcolor=\color{black!3},breaklines=true,showstringspaces=false}
+\setlength{\emergencystretch}{3em}
+\newcommand{\AAinv}{\,\text{\AA}^{-1}}
+\newcommand{\eVA}{\,\text{eV\,\AA}}
+\newcommand{\eVAA}{\,\text{eV\,\AA}^2}
+\newcommand{\bra}[1]{\langle #1|}
+\newcommand{\ket}[1]{|#1\rangle}
+\newcommand{\code}[1]{\texttt{#1}}
+\renewcommand{\d}{\mathrm{d}}
+
+\title{\textbf{Quantum spin Hall effect and topological phase transition\\ in HgTe quantum wells}\\[4pt]
+\large A numerical reproduction of Bernevig, Hughes \& Zhang, \emph{Science} \textbf{314}, 1757 (2006)\\
+and its Supporting Online Material}
+\author{Reproduction report for Gopal\\ \small code package \code{bhz2006} (Python; NumPy, SciPy, Matplotlib)}
+\date{22 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Bernevig, Hughes and Zhang (BHZ) predicted that HgTe/Hg$_{1-x}$Cd$_x$Te quantum wells undergo a
+topological phase transition at a critical well width $d_c$, beyond which they are quantum spin
+Hall (QSH) insulators with one Kramers pair of helical edge states. I reproduce every figure and
+table of the paper and its supporting material from first principles. The basis is an
+eight-band Kane $\mathbf k\cdot\mathbf p$ envelope-function calculation of the well, built with
+consistent phases and validated against exact limits. I then reduce it to the four-band BHZ model,
+regularise it on a lattice, compute its invariants and edge states, and simulate the proposed
+transport experiments with a Landauer--B\"uttiker code written for this purpose.
+All qualitative conclusions of the paper survive. The H1 level agrees with the published curve
+to $0.4$~meV, the band inversion and the sign change of $M$ occur as claimed, and the lattice
+phase diagram, the helical edge states and the $2e^2/h$ two-terminal plateau are reproduced.
+Several quantitative statements need correction. The critical thickness depends on the level of
+approximation: $60.3$~\AA{} (exact 8-band), $62.3$~\AA{} (paper's figure), $64$~\AA{} (paper's
+text) and $67.8$~\AA{} (the paper's own analytic equations). The parameters $B$ and $D$ of
+Table~S1 are not reproducible and depend on how they are extracted. Eq.~(7) as printed gives
+$\sigma_{xy}=1/2\pi$, not $1$. The predicted vanishing of the longitudinal voltage in a six-terminal
+bar holds only for non-invasive probes; ordinary probes give $h/2e^2$. I extend the analysis to
+bulk inversion asymmetry, where the $Z_2$ index computed from Wannier-centre flow remains $1$
+(70~\AA) and $0$ (58~\AA), and to disorder, which shows that time-reversal-odd scattering, not
+spin non-conservation, destroys the plateau.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Scope and summary}
+%=====================================================================
+The paper makes the following claims, all of which are tested here.
+\begin{enumerate}[label=\textbf{C\arabic*},leftmargin=2.2em,itemsep=1pt]
+\item HgTe is an inverted-gap semiconductor and CdTe a normal one (Fig.~1A).
+\item The E1 and H1 subbands of a symmetric well cross at a critical thickness $d_c\approx64$~\AA{} (Fig.~2A).
+\item Near $\Gamma$ the E1/H1 bands are described by the $4\times4$ Dirac-type Hamiltonian
+      $H=\mathrm{diag}(h(\mathbf k),h^*(-\mathbf k))$, $h=\epsilon(\mathbf k)+d_i\sigma_i$, with parameters
+      in Table~S1 derived from the Kane model (SOM).
+\item The mass $M$ changes sign at $d_c$; in the continuum the $\hat{\mathbf d}$ vector forms a meron
+      and $\sigma_{xy}=\tfrac12\mathrm{sign}(M)$; across $d_c$, $\Delta\sigma_{xy}=1$ per block (Fig.~2C).
+\item In the lattice model Eq.~(6), $\sigma_{xy}=0$ for $M/2B<0$ and $1$ for $0<M/2B<2$; the inverted side is the QSH side.
+\item By time reversal the blocks have opposite $\sigma_{xy}$; $\Delta\sigma^{(s)}_{xy}=2$ and one side is $Z_2$-odd with a single helical edge pair.
+\item A two-terminal measurement gives $G_{LR}\to0$ for $d<d_c$ and $\approx2e^2/h$ for $d>d_c$ in the bulk gap (Fig.~3B).
+\item In a six-terminal bar the voltage drops $\mu_2-\mu_1$ and $\mu_4-\mu_3$ vanish on the QSH side.
+\end{enumerate}
+
+\begin{table}[H]\centering\small
+\caption{Outcome of the reproduction. ``Reproduced'' means the computed object agrees with the
+paper within the accuracy discussed in the text.}
+\label{tab:summary}
+\begin{tabularx}{\textwidth}{lXl}
+\toprule
+Item & What was computed & Outcome\\
+\midrule
+Fig.~1A/B & 8-band bulk bands; well band edges with computed E1/H1 & reproduced\\
+Fig.~2A & E1, H1 vs $d$: exact 8- and 6-band, SOM analytic, digitised paper & H1 exact; E1, $d_c$ method-dependent\\
+Table S1 & $A,B,C,D,M$ by four methods at 58 and 70~\AA{} & $M,C,A$ yes; $B,D$ no\\
+SOM Fig.~1, Fig.~2B & exact subband dispersions, character-coloured cones & reproduced\\
+Fig.~2C & $\hat{\mathbf d}$ textures, winding $N(K)$ & reproduced; $B$-term refines C4\\
+Eq.~(6),(7), C5 & lattice phase diagram, Chern, $Z_2$ & reproduced; Eq.~(7) prefactor corrected\\
+C6 & helical edge states (ribbon) & reproduced\\
+Fig.~3B, C7 & two-terminal $G_{LR}(E_F)$ & reproduced\\
+C8 & six-terminal resistances & holds only for non-invasive probes\\
+Extension & $Z_2$ with bulk inversion asymmetry; disorder & new results\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=====================================================================
+\section{Models and methods}
+%=====================================================================
+\subsection{Material parameters}
+The SOM refers to Novik \emph{et al.}~\cite{novik2005} for numerical values; I use that parameter
+set throughout (Table~\ref{tab:params}). Energies are measured from the $\Gamma_8$ edge of bulk HgTe.
+The barrier Hg$_{0.32}$Cd$_{0.68}$Te is obtained by linear interpolation of all parameters except the
+gap, for which the $E_g(x,T)$ formula quoted by Novik \emph{et al.} is used ($T=0$):
+$E_g(0.68)=0.9664$~eV and $\mathrm{VBO}=-0.570\,x=-0.3876$~eV. The Luttinger $\kappa$ of both
+materials satisfies $\kappa=\gamma_3+\tfrac23\gamma_2-\tfrac13\gamma_1-\tfrac23$ to $0.01$, the relation
+implied by Burt--Foreman operator ordering (tested).
+
+\begin{table}[H]\centering\small
+\caption{Band parameters (Novik \emph{et al.} 2005). $E_P=2m_0P^2/\hbar^2$; $\gamma_i,\kappa$ are 8-band values.}
+\label{tab:params}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & $E_g$ (eV) & $\Delta$ (eV) & $E_P$ (eV) & $F$ & $\gamma_1$ & $\gamma_2$ & $\gamma_3$ & $\kappa$ & VBO (eV)\\
+\midrule
+HgTe & $-0.303$ & 1.08 & 18.8 & 0 & 4.1 & 0.5 & 1.3 & $-0.4$ & 0\\
+CdTe & 1.606 & 0.91 & 18.8 & $-0.09$ & 1.47 & $-0.28$ & 0.03 & $-1.31$ & $-0.57$\\
+Hg$_{0.32}$Cd$_{0.68}$Te & 0.9664 & 0.9644 & 18.8 & $-0.061$ & 2.312 & $-0.030$ & 0.436 & $-1.019$ & $-0.388$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Eight-band Kane model with consistent phases}
+Rather than typing in the $8\times8$ Hamiltonian in the angular-momentum basis, where relative phases
+are easily mixed up, I construct it in the Cartesian basis $(S,X,Y,Z)\otimes(\uparrow,\downarrow)$ and
+rotate. With $e_0=\hbar^2/2m_0=3.80998\eVAA$ and $P=\sqrt{E_Pe_0}$,
+\begin{align}
+\bra S H\ket S &= E_c+e_0(1+2F)k^2, \qquad \bra S H\ket\alpha = iPk_\alpha,\\
+\bra\alpha H\ket\beta &= \big(E_v-\tfrac{\Delta}{3}\big)\delta_{\alpha\beta}+e_0D_{\alpha\beta}(\mathbf k)
+   +\tfrac{\Delta}{3}(\mathbf L\cdot\boldsymbol\sigma)_{\alpha\beta},
+\end{align}
+with $D_{xx}=Lk_x^2+M(k_y^2+k_z^2)$, $D_{xy}=Nk_xk_y$ and cyclic, and
+$L=-(\gamma_1+4\gamma_2)$, $M=-(\gamma_1-2\gamma_2)$, $N=-6\gamma_3$. The spin--orbit term places
+$\Gamma_8$ at $E_v$ and $\Gamma_7$ at $E_v-\Delta$. The unitary $U_J$ to the basis of Novik
+\emph{et al.} (also the basis of the SOM, Appendix~\ref{app:basis}) gives $H_J=U_J^\dagger HU_J$; the
+six-band model of the SOM is the $\Gamma_6\oplus\Gamma_8$ block of $H_J$.
+
+\paragraph{Validation (tests \code{test\_kane.py}).} For random $\mathbf k$: $H_J$ is Hermitian,
+all levels are Kramers-degenerate to $10^{-15}$~eV, the spectrum is invariant under the cubic
+operations, and $\Theta H(\mathbf k)\Theta^{-1}=H(-\mathbf k)$. Setting $P=0$ and $\Delta\to\infty$ the
+$\Gamma_8$ block reproduces the Luttinger warping formula along $[001]$, $[110]$, $[111]$ and a generic
+direction to machine precision; setting $\gamma_i=0$, $1+2F=0$ the light bands obey Kane's secular
+equation $E(E-E_g)(E+\Delta)=P^2k^2(E+2\Delta/3)$.
+
+\subsection{Quantum well: envelope functions and finite differences}
+For growth along $[001]$, $k_z\to-i\partial_z$ and parameters become step functions. I use
+Burt--Foreman ordering~\cite{burt1992,foreman1997}: every second-order diagonal term is $k_z\,p(z)\,k_z$,
+and the off-diagonal $XZ$ element is
+\begin{equation}
+\bra XH\ket Z = e_0\,k_x\big(N_+k_z+k_zN_-\big),\qquad N_\pm=-3\gamma_3\mp3\kappa\mp1,
+\end{equation}
+which reproduces the $\{\gamma_3,k_z\}+[\kappa,k_z]$ structure of Novik \emph{et al.}. The $z$ axis is
+discretised on a uniform symmetric grid ($h=0.5$--$1$~\AA, barriers of $100$--$200$~\AA{} on each side,
+Dirichlet ends). Second-order terms use the compact three-point form with parameters at half-integer
+points, $(k_zpk_z\psi)_i=-[p_{i+\frac12}(\psi_{i+1}-\psi_i)-p_{i-\frac12}(\psi_i-\psi_{i-1})]/h^2$,
+and first-order terms the Hermitian central difference. Grid-point parameters are cell averages of the
+step profile, so energies vary smoothly with $d$. The resulting sparse Hamiltonian is
+$H(k_x,k_y)=H_0+k_xH_{1x}+k_yH_{1y}+k_x^2H_{2xx}+k_y^2H_{2yy}+k_xk_yH_{2xy}$ and is diagonalised
+by shift-invert Lanczos near the gap.
+
+At $k_\parallel=0$, $m_J$ is conserved and the problem splits exactly into the sector
+$m_J=+\tfrac32$ (heavy hole only: H1, H2, \ldots) and $m_J=+\tfrac12$ ($\Gamma_6$, LH, SO: E1, L1, \ldots); the
+code verifies that $H_0$ has no matrix elements between sectors. E1 is the $m_J=+\tfrac12$ state with an
+even $\Gamma_6$ envelope and the largest $\Gamma_6$ weight, H1 the highest heavy-hole level. As the SOM
+states, the E1 envelope has even $f_1$ ($\Gamma_6$) and odd $f_4$ (LH), and H1 has even $f_3$
+(parities $\pm1$ to $10^{-3}$, tested).
+
+\paragraph{Convergence.} At $d=70$~\AA{} the levels change by $<0.01$~meV between $h=1$ and $0.25$~\AA{} and by
+$<10^{-3}$~meV between barrier widths $100$ and $400$~\AA. The finite-difference H1 agrees with the exact
+analytic heavy-hole solution (SOM Eq.~15) to $0.02$~meV for all $d$.
+
+\subsection{The SOM's analytic equations}
+\label{sec:som}
+I implement SOM Eqs.~(9)--(15) literally (\code{som\_analytic.py}). For H1 the heavy-hole sector is a
+scalar problem and Eq.~(15), $g_W\kappa\tan(\kappa d/2)=g_B\beta$ with $g=\gamma_1-2\gamma_2$, is exact. For
+E1 the SOM uses a single exponential per region, $f_1\propto\cosh\delta z$, $f_4\propto\sinh\delta z$ in the
+well and $e^{-\alpha|z|}$ in the barrier, where $q=\alpha,\delta$ solve the bulk $2\times2$ secular equation
+\begin{equation}
+(E_c-Aq^2-E)\big(E_v+e_0(\gamma_1+2\gamma_2)q^2-E\big)+\tfrac23P^2q^2=0,
+\end{equation}
+and imposes continuity of $f_1$ and $f_4$ only, which gives SOM Eq.~(11). With $A\neq0$ the bulk equation
+has two roots per region and the ansatz cannot satisfy all matching conditions; with $A=0$ it has one
+root, but then the flux condition, not continuity of $f_1$, is the correct one. Either way Eq.~(11) is
+not the exact six-band solution. I use $A=0$ (pure Kane coupling); $A=e_0(1+2F)$ changes E1 by
+$\lesssim2$~meV.
+
+\subsection{Reduction to the BHZ model}
+\label{sec:reduction}
+The basis $\psi_{1..4}=(\ket{E1,+},\ket{H1,+},\ket{E1,-},\ket{H1,-})$ is built from the $k=0$ states with
+$\ket{\cdot,-}=\Theta\ket{\cdot,+}$, which guarantees the lower block is $h^*(-\mathbf k)$. One phase is
+fixed so that $\bra{E1,+}H_{1x}\ket{H1,+}$ is real; its sign is chosen to match Table~S1. The BHZ form is
+\begin{equation}
+h(\mathbf k)=\begin{pmatrix}\epsilon+\mathcal M & A k_\mp\\ A k_\pm & \epsilon-\mathcal M\end{pmatrix},\quad
+\epsilon=C-Dk^2,\quad \mathcal M=M-Bk^2 .
+\end{equation}
+Four extraction methods are compared.
+\begin{enumerate}[itemsep=1pt]
+\item \textbf{First order} (SOM Eq.~16): $H^{\rm eff}_{ij}=\bra{\psi_i}H(\mathbf k)\ket{\psi_j}$. Then
+$C\pm M$ are the diagonal $k=0$ elements, $A$ is the coefficient of $k_x$ in $h_{12}$, and the $k^2$
+coefficients $c_{E}=-(B+D)$ and $c_H=B-D$ of the diagonal give $B$ and $D$.
+\item \textbf{Second-order L\"owdin} partitioning, including all remote subbands $\ket l$ of the
+discretised problem:
+$H^{(2)}_{mm'}=\bra m H_2\ket{m'}+\tfrac12\sum_l\bra mH_1\ket l\bra lH_1\ket{m'}\big[(E_m-E_l)^{-1}+(E_{m'}-E_l)^{-1}\big]$.
+\item \textbf{Fit} of $E_\pm=C-Dk^2\pm\sqrt{A^2k^2+(M-Bk^2)^2}$ to the exact 8-band dispersion for
+$k\le0.01\AAinv$ with $C,M$ fixed.
+\item \textbf{Character crossover}: in the inverted regime $d_3(k^*)=0$ where the upper band is half E1,
+half H1, so $B=M/k^{*2}$ with $k^*$ read from the exact eigenvectors.
+\end{enumerate}
+
+\paragraph{A convention mismatch.} With the Novik basis phases, rotational covariance forces
+$\bra{E1,+}H\ket{H1,+}\propto k_+$ (the $\Gamma_6$--HH Kane element is $\propto k_+$). SOM Eq.~(19) writes
+$Ak_-$ in this position, i.e.\ BHZ's ``+'' block is the $h^*(-\mathbf k)$ block of the standard
+convention. The full $4\times4$ Hamiltonian is the same after relabelling the blocks, and $A,B,C,D,M$ are
+unaffected (they are extracted along $k_x$); only the sign attributed to $\sigma_{xy}$ of ``spin up''
+flips. The test \code{test\_novik\_phase\_convention\_gives\_kplus} documents this.
+
+\subsection{Lattice model and topological invariants}
+The BHZ lattice model (paper Eq.~6) with lattice constant $a$ is
+$d_1+id_2=\tfrac{A}{a}(\sin k_xa+i\sin k_ya)$, $d_3=M-\tfrac{2B}{a^2}(2-\cos k_xa-\cos k_ya)$,
+$\epsilon=C-\tfrac{2D}{a^2}(2-\cos k_xa-\cos k_ya)$, written in tight-binding form
+$H(\mathbf k)=H_{\rm on}+T_xe^{-ik_xa}+T_x^\dagger e^{ik_xa}+(x\to y)$ with
+$T_x=\tfrac{D}{a^2}+\tfrac{B}{a^2}\sigma_z+\tfrac{iA}{2a}\sigma_x$ in the upper block and $T_x^*$ in the
+lower one. I compute:
+\begin{itemize}[itemsep=1pt]
+\item the skyrmion number $N=\frac1{4\pi}\int\hat{\mathbf d}\cdot(\partial_x\hat{\mathbf d}\times\partial_y\hat{\mathbf d})$ as a sum of signed solid
+angles of grid triangles, which is an exact integer on a resolved grid;
+\item Eq.~(7) literally, by quadrature, including its printed prefactor $-1/8\pi^2$;
+\item the Fukui--Hatsugai--Suzuki Chern number~\cite{fhs2005} of a block;
+\item the Fu--Kane parity index~\cite{fukane2007} with $P=\mathrm{diag}(1,-1,1,-1)$ (E1 even, H1 odd);
+\item the $Z_2$ index from Wannier-centre flow~\cite{soluyanov2011,yu2011}: ordered non-Abelian Wilson loops
+along $k_y$ for $k_x\in(0,\pi/a)$, continuous tracking of the centres, and the parity of crossings of
+several reference lines (which must agree). This works without inversion symmetry.
+\end{itemize}
+
+\subsection{Transport}
+The device is any set of lattice sites; leads are semi-infinite strips of the same lattice, n-doped
+by an on-site shift $U$ so they are metallic. Lead surface Green's functions come from the
+L\'opez Sancho--Rubio decimation~\cite{sancho1985}, $\Sigma=V_cg_sV_c^\dagger$. The retarded Green's
+function is obtained by sparse LU of $E+i\eta-H-\sum_p\Sigma_p$, solving only for the lead-interface
+columns; $T_{pq}=\mathrm{Tr}[\Gamma_pG_{pq}\Gamma_qG^\dagger_{pq}]$ with $\Gamma_p=i(\Sigma_p-\Sigma_p^\dagger)$.
+Multi-terminal resistances follow from the Landauer--B\"uttiker equations~\cite{buttiker1986}
+$I_p=\frac{e^2}{h}\sum_q(T_{qp}V_p-T_{pq}V_q)$. ``Weakly coupled'' probes have their device--lead
+hopping scaled by $t_{\rm probe}=0.1$. The code satisfies $T_{pq}=T_{qp}$ (time reversal) and
+$\sum_pT_{pq}=\sum_pT_{qp}$ to $10^{-6}$ and reproduces the ideal helical-network values.
+
+%=====================================================================
+\section{Results}
+%=====================================================================
+\subsection{Bulk bands and band alignment (paper Fig.~1)}
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{figures/fig1_bulk_bands.pdf}
+\caption{Reproduction of paper Fig.~1. (A) Eight-band bulk bands along $k_x$, coloured by $\Gamma_6$
+(blue) / $\Gamma_8$ (red) weight; $\Gamma_7$ in gray. HgTe has the inverted order $\Gamma_8$ above $\Gamma_6$
+($E_g=-0.303$~eV); CdTe the normal order. (B) Band-edge profile of the well with the computed $k=0$
+levels: E1 above H1 at 40~\AA{} (normal), below at 70~\AA{} (inverted).}
+\label{fig:fig1}
+\end{figure}
+Figure~\ref{fig:fig1} matches the published panel: in HgTe the light $\Gamma_8$ band curves up and acquires
+$\Gamma_6$ character away from $\Gamma$, and the $\Gamma_6$ band lies $0.303$~eV below; in CdTe $\Gamma_6$ is at
+$+1.036$~eV and $\Gamma_8$ at $-0.570$~eV. The split-off band lies at $-1.08$ (HgTe) and $-1.48$~eV (CdTe).
+
+\subsection{E1 and H1 versus well width; the critical thickness (paper Fig.~2A)}
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figures/fig2a_levels_vs_d.pdf}
+\caption{(A) $k=0$ energies of E1 (blue) and H1 (red) versus $d$: exact 8-band (solid), exact 6-band
+(dashed), the SOM's analytic equations (dotted) and the published curve digitised from the arXiv
+figure (circles). The H1 curves of all methods coincide. Vertical lines: $d_c$ of the 8-band model
+(gray) and of the published figure (dashed). (B) $M=(E_{E1}-E_{H1})/2$, with Table~S1 and the 8-band
+value of K\"onig \emph{et al.}~\cite{koenig2008}.}
+\label{fig:fig2a}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{Critical thickness and crossing energy.}
+\label{tab:dc}
+\begin{tabular}{lcc}
+\toprule
+Method & $d_c$ (\AA) & $E(d_c)$ (meV)\\
+\midrule
+Exact 8-band $\mathbf k\cdot\mathbf p$ (this work) & 60.28 & $-21.9$\\
+Exact 6-band $\mathbf k\cdot\mathbf p$ (this work) & 57.25 & $-23.9$\\
+SOM analytic Eqs.~(9)--(15) (this work) & 67.83 & $-18.0$\\
+Paper Fig.~2A (digitised) & 62.31 & $-20.7$\\
+Paper text & $\sim$64 & --\\
+Paper Table~S1 ($M$ interpolated linearly) & 64.88 & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{H1.} Every method gives the same heavy-hole level, and it matches the published curve to
+$0.37$~meV over $40$--$83$~\AA{} (the residual is digitisation error). This confirms the parameter
+set and the energy reference.
+
+\paragraph{E1 and $d_c$.} E1 is sensitive to the treatment of the $\Gamma_6$--LH--SO coupling. At $d=40$~\AA{}:
+$38.8$ (8-band), $26.8$ (6-band), $59.1$ (SOM analytic) and $53.9$~meV (paper). At $70$~\AA:
+$-38.8$, $-46.0$, $-21.5$ and $-35.0$~meV. Three conclusions follow.
+\begin{enumerate}[itemsep=1pt]
+\item The SOM's analytic E1 equation is not the solution of the six-band model it starts from: it
+lies $23$--$32$~meV above the exact six-band level for all $d$ (Section~\ref{sec:som}).
+\item Dropping the split-off band lowers E1 by $6$--$12$~meV; the SOM's ``less than 5\%'' estimate
+is optimistic for a level that crosses zero.
+\item The published curve lies between the exact 8-band result and the SOM equations
+(\code{scripts/scan\_e1\_variants.py}, \code{data/e1\_variants.csv}). Its closest match is the SOM
+equation with a $\Gamma_6$ kinetic coefficient $A\approx20\eVAA$ (rms deviation 2.6~meV), i.e.\
+$\hbar^2/2m^*$ with $m^*\approx0.19\,m_0$. The SOM does define $H_c=\hbar^2k^2/2m^*$ with ``the
+effective electron mass''; using a band mass there double-counts the Kane coupling. The large positive
+E1 curvature of Table~S1 (Section~3.3) points the same way. This is a plausible reconstruction, not a
+certainty. Finite temperature alone (8-band, $T=40$~K) gives rms 4.2~meV but the wrong slope. The
+paper's three values of $d_c$ (64, 62.3, 64.9~\AA) are mutually inconsistent. The exact 8-band value $60.3$~\AA{} and $M(70\text{~\AA})=-10.9$~meV agree
+with the later 8-band result of K\"onig \emph{et al.}, $M(7.0\text{ nm})=-10$~meV~\cite{koenig2008}.
+\end{enumerate}
+None of this affects the paper's central claim: the levels must and do cross, and $M$ changes sign.
+
+\subsection{BHZ parameters (SOM Table S1)}
+\begin{table}[H]\centering\small
+\caption{BHZ parameters (units: $A$ in eV\,\AA, $B,D$ in eV\,\AA$^2$, $C,M$ in eV). $A_{\rm eff}=\sqrt{A^2-2MB}$
+is the combination fixed by the small-$k$ dispersion. Blank: not determined by that method. The sign of
+$A$ is a gauge choice.}
+\label{tab:s1}
+\begin{tabular}{llrrrrrr}
+\toprule
+$d$ & Method & $A$ & $B$ & $C$ & $D$ & $M$ & $A_{\rm eff}$\\
+\midrule
+58 & first order (SOM Eq.~16) & $-3.797$ & $-7.58$ & $-0.0202$ & $9.85$ & $0.00315$ & 3.803\\
+   & L\"owdin 2nd order & $-3.797$ & $-38.9$ & $-0.0202$ & $-62.7$ & $0.00315$ & 3.829\\
+   & fit to 8-band, $k\le0.01$\AAinv & & & $-0.0202$ & $-63.3\pm0.6$ & $0.00315$ & 3.763\\
+   & \textbf{paper Table S1} & $-3.62$ & $-18.0$ & $-0.0180$ & $-0.594$ & $0.00922$ & 3.666\\
+\midrule
+70 & first order (SOM Eq.~16) & $-3.623$ & $-7.23$ & $-0.0280$ & $10.2$ & $-0.0109$ & 3.601\\
+   & L\"owdin 2nd order & $-3.623$ & $-53.6$ & $-0.0280$ & $-83.8$ & $-0.0109$ & 3.459\\
+   & fit to 8-band, $k\le0.01$\AAinv & & & $-0.0280$ & $-87.9\pm1.0$ & $-0.0109$ & 3.331\\
+   & E1/H1 character crossover & & $-23.0$ & & & & \\
+   & \textbf{paper Table S1} & $-3.42$ & $-16.9$ & $-0.0263$ & $0.514$ & $-0.00686$ & 3.386\\
+   & K\"onig \emph{et al.} 2008 (7.0 nm) & 3.645 & $-68.6$ & & $-51.2$ & $-0.010$ & 3.452\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figures/params_vs_d.pdf}
+\caption{Parameters versus $d$ (first order: solid; L\"owdin: dashed; squares: Table~S1).
+(A) $M$ and $C$. (B) $|A|$. (C) $B$ and $D$. $M$ changes sign at $d_c$ while $B$ stays negative,
+so $M/B>0$ in the inverted regime.}
+\label{fig:params}
+\end{figure}
+
+Table~\ref{tab:s1} and Fig.~\ref{fig:params} show what is and is not reproducible.
+\begin{itemize}[itemsep=1pt]
+\item $C$ and $M$ follow from the $k=0$ levels; their differences from Table~S1 reflect $d_c$ (Table~\ref{tab:dc}).
+\item $|A|$ agrees with Table~S1 to $5\%$; more precisely, the combination $A_{\rm eff}=\sqrt{A^2-2MB}$
+that the small-$k$ dispersion actually determines agrees to $2\%$ at 70~\AA{} ($3.33$ vs $3.39\eVA$).
+\item $A$ and $B$ cannot be separated by fitting dispersions near $\Gamma$: the fit has standard errors
+$10^2$--$10^5$ on them (only $D$ is well determined), because $A^2k^2+(M-Bk^2)^2=A_{\rm eff}^2k^2+M^2+O(k^4)$.
+$B$ is physical only through the E1/H1 character crossover, which gives $B\approx-23\eVAA$ at 70~\AA{},
+close to Table~S1's $-16.9$; the L\"owdin value $-53.6$ moves the crossover to $0.014\AAinv$ instead of
+the exact $0.022\AAinv$.
+\item The H1 curvature $c_H=B-D$ of Table~S1 is $-17.4\eVAA$ at both widths, identical to my first-order
+value $-17.4$ ($-(\gamma_1+\gamma_2)e_0$ weighted by the envelope). The E1 curvature of Table~S1,
+$c_E=+16$ to $+19\eVAA$, cannot come from first order (which gives $\approx-2$ to $-3$); the second-order
+value is $+100$ to $+140$. Table~S1's $B$ and $D$ therefore correspond to no consistent level of theory.
+\item Table~S1's $D$ changes sign between 58 and 70~\AA{} ($-0.594\to+0.514$); every method here gives
+a $D$ of one sign that varies smoothly with $d$. This is most likely a sign typo.
+\item All methods agree that $B<0$ throughout $40$--$80$~\AA, so $M/B>0$ exactly when $d>d_c$, which is
+the condition the paper uses.
+\end{itemize}
+
+\subsection{Dispersions and cones (SOM Fig.~1, paper Fig.~2B)}
+\begin{figure}[H]\centering
+\includegraphics[width=0.98\textwidth]{figures/figS1_dispersion.pdf}
+\caption{Reproduction of SOM Fig.~1. Points: exact 8-band subbands adiabatically connected to E1 and H1,
+coloured by E1/H1 character. Dashed: BHZ model with L\"owdin parameters. Dotted (70~\AA): BHZ model with
+Table~S1. At 63.5~\AA{} the well is already inverted in the 8-band model ($d_c=60.3$~\AA).}
+\label{fig:S1}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=0.98\textwidth]{figures/fig2b_cones.pdf}
+\caption{Reproduction of paper Fig.~2B: the same exact dispersions as surfaces of revolution, coloured
+blue (E1) to red (H1). At 70~\AA{} the centre of each band has flipped character and the outer region
+reverts, the ``meron'' structure described in the caption of Fig.~2B.}
+\label{fig:cones}
+\end{figure}
+The shapes and character evolution of the published panels are reproduced (Figs.~\ref{fig:S1},
+\ref{fig:cones}). Two quantitative differences: E1 at 40~\AA{} lies 15~meV lower (Fig.~2A), and the exact
+valence band of the inverted well is flat with a weak camel-back (minimum near $k\approx0.12$~nm$^{-1}$,
+then rising), as found in later 8-band calculations. SOM Fig.~1C shows a straight valence branch
+reaching $-0.12$~eV at $0.4$~nm$^{-1}$, which matches the Table~S1 model (dotted line) rather than the
+Kane model. The flat valence band is the large negative $D$ of Table~\ref{tab:s1}. The anisotropy between
+$[100]$ and $[110]$ is at most $5.2$~meV for $k\le0.4$~nm$^{-1}$, which justifies the axially symmetric cones.
+
+\subsection{Merons, skyrmions and the role of $B$ (paper Fig.~2C)}
+\begin{figure}[H]\centering
+\includegraphics[width=0.98\textwidth]{figures/fig2c_merons.pdf}
+\caption{(A, B) In-plane part of $\hat{\mathbf d}(\mathbf k)$ in the Dirac region, coloured by $\hat d_z$
+(blue: $+\hat z$, E1-like upper band; red: $-\hat z$). (C) Winding $N(K)$ of $\hat{\mathbf d}$ inside
+$|\mathbf k|<K$: dashed, pure Dirac ($B=0$): a meron, $N\to\pm\frac12$; solid, with $B$: $N\to(\mathrm{sgn}M+\mathrm{sgn}B)/2$.}
+\label{fig:meron}
+\end{figure}
+The paper argues that the continuum $\hat{\mathbf d}$ forms a meron with $\sigma_{xy}=\frac12\mathrm{sign}(M)$, so
+only the change $\Delta\sigma_{xy}=1$ is meaningful, and the lattice is needed to fix the absolute value.
+For $\mathbf d=(Ak_x,Ak_y,M-Bk^2)$ the winding inside a disc is exactly
+\begin{equation}
+N(K)=\tfrac12\Big[\mathrm{sgn}(M)-\frac{M-BK^2}{\sqrt{A^2K^2+(M-BK^2)^2}}\Big],
+\end{equation}
+which has a meron plateau $\pm\frac12$ for $|M|/A\ll K\ll A/|B|$ (here $10^{-3}$--$10^{-1}\AAinv$) and tends
+to the integer $(\mathrm{sgn}M+\mathrm{sgn}B)/2$ as $K\to\infty$ (Fig.~\ref{fig:meron}C): $0$ at 58~\AA,
+$-1$ at 70~\AA. The quadratic $B$ term alone compactifies $\mathbf k$-space; the paper's statement is the
+$B=0$ (or cutoff $K\ll A/|B|$) limit. This refines claim~C4 without changing $\Delta\sigma_{xy}=1$, and it
+anticipates the condition $M/B>0$ the paper derives from the lattice.
+
+\subsection{Lattice model: phase diagram and Eq.~(7)}
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{figures/phase_diagram.pdf}
+\caption{Lattice model Eq.~(6) ($A=1$, $B=-1$). (A) $\sigma_{xy}$ of $h(\mathbf k)$ in the sign convention of
+Eq.~(7), $\sigma_{xy}$ of $h^*(-\mathbf k)$, the $Z_2$ index, and $2\pi\times$ Eq.~(7) as printed.
+(B) Direct gaps at $\Gamma$, $X$ and $M$.}
+\label{fig:phase}
+\end{figure}
+The paper's statements are reproduced exactly (Fig.~\ref{fig:phase}): $\sigma_{xy}=0$ for $M/2B<0$,
+$1$ for $0<M/2B<2$ (and $-1$ for $2<M/2B<4$, $0$ above), with gap closings at $\Gamma$ ($M/2B=0$), at
+$X=(\pi,0),(0,\pi)$ ($M/2B=2$) and at $(\pi,\pi)$ ($M/2B=4$). The FHS Chern number of the lower band of
+$h(\mathbf k)$ equals $\sigma_{xy}$ to $10^{-15}$; the time-reversed block has the opposite value; and the
+Fu--Kane index is $1$ for $0<M/2B<4$.
+
+\paragraph{Eq.~(7) is off by $2\pi$.} Evaluated literally, $-\frac1{8\pi^2}\int\hat{\mathbf d}\cdot\partial_x\hat{\mathbf d}\times\partial_y\hat{\mathbf d}$
+gives $0.15904$ for a unit skyrmion, i.e.\ $1/2\pi=0.15915$ (the residual is quadrature error), not $1$.
+Since $\int\hat{\mathbf d}\cdot\partial_x\hat{\mathbf d}\times\partial_y\hat{\mathbf d}=4\pi N$, the printed formula gives
+$\sigma_{xy}$ in units of $e^2/\hbar$; in units of $e^2/h$, as stated, the prefactor must be $-1/4\pi$.
+The printed prefactor is the one of Qi, Wu and Zhang~\cite{qwz2006} (BHZ Ref.~9), whose convention is
+$\sigma_{xy}=-n/2\pi$ with $e=\hbar=1$; BHZ changed the stated unit but not the prefactor.
+
+\paragraph{The physical wells.} With Table~S1 and lattice constant $a$, the relevant ratio is
+$Ma^2/2B$: $2.03\times10^{-4}a^2$ (70~\AA, $a$ in \AA; the paper quotes $2.02\times10^{-4}$, i.e.\ $a=1$~\AA)
+and $-2.56\times10^{-4}a^2$ (58~\AA). The inverted well stays in the $\sigma_{xy}=1$ phase for any
+$a<99$~\AA; I use $a=20$ and $40$~\AA{} below ($Ma^2/2B=0.081$ and $0.325$).
+
+\subsection{Helical edge states}
+\begin{figure}[H]\centering
+\includegraphics[width=0.98\textwidth]{figures/edge_states.pdf}
+\caption{Ribbons of the lattice model with Table~S1 parameters ($a=20$~\AA, width 300~nm). (A) 58~\AA:
+gapped, no edge states. (B) 70~\AA: one Kramers pair per edge; on the top edge block $+$ and block $-$
+propagate in opposite directions (the bottom edge, not shown, has the opposite assignment). (C) Edge
+wave functions near the Dirac point: a sub-lattice spike plus a tail of length $\approx A/|M|\approx50$~nm.}
+\label{fig:edge}
+\end{figure}
+Figure~\ref{fig:edge} confirms claim~C6. The hybridisation gap between opposite edges at $a=40$~\AA{}
+falls from $0.85$~meV (160~nm wide) to $0.17$ (240~nm), $0.0066$ (400~nm) and $0.0003$~meV (560~nm),
+exponentially, as expected for decoupling edges.
+
+\subsection{Transport signatures (paper Fig.~3)}
+\begin{figure}[H]\centering
+\includegraphics[width=0.98\textwidth]{figures/fig3_transport.pdf}
+\caption{Fig.~3 computed for Table~S1 parameters ($a=40$~\AA, 200~nm wide bar, leads doped by $U=-50$~meV).
+(A) Density injected from lead L at $E_F-C=4$~meV (70~\AA), green: block $+$, violet: block $-$; top: weakly
+coupled probes ($t_{\rm probe}=0.1$), bottom: ordinary probes, which absorb the edge channels at $\mu_1,\mu_3$.
+(B) Two-terminal $G_{LR}$ (120~nm channel); shading: bulk gaps $\pm|M|$. (C) Six-terminal resistances,
+70~\AA. Gray lines: ideal values $3/2$, $1/2$, $0$. (D) Disorder-averaged $G_{LR}$ (240~nm channel,
+$E_F-C=2$~meV, 8 realisations, error bars: s.e.m.).}
+\label{fig:fig3}
+\end{figure}
+
+\paragraph{Two-terminal (C7).} Figure~\ref{fig:fig3}B is the computed counterpart of the schematic Fig.~3B. For
+$|E_F-C|\le5$~meV, $G_{LR}\le0.026\,e^2/h$ at 58~\AA{} and $G_{LR}=2.00$--$2.02\,e^2/h$ at 70~\AA; the small excess
+comes from evanescent bulk tunnelling through the short channel. Outside the gap $G_{LR}$ rises with the
+number of bulk modes. The density maps (A) show the structure drawn in Fig.~3A: the two blocks occupy
+opposite edges and move in opposite directions.
+
+\paragraph{Six-terminal (C8).} The paper predicts that $\mu_2-\mu_1$ and $\mu_4-\mu_3$ vanish. Landauer--B\"uttiker
+with ordinary (metallic, well-coupled) probes gives instead, in the gap,
+\begin{equation}
+R_{LR,LR}=1.47\text{--}1.49\ \tfrac{h}{e^2},\qquad R_{LR,12}=0.486\text{--}0.494\ \tfrac{h}{e^2},\qquad R_{LR,13}=0,
+\end{equation}
+which are the ideal helical-network values $\tfrac32$, $\tfrac12$ and $0$. A metallic probe absorbs both
+counter-propagating edge channels and re-emits them at its own potential, so each segment between probes
+behaves like a resistor of $h/e^2$ per channel direction (panel A, bottom). Only for weakly coupled probes
+does the voltage drop vanish: $R_{LR,12}=0.010$--$0.025\,h/e^2$, with $R_{LR,LR}\approx0.52$--$0.55\,h/e^2$ (that
+is, $G\approx2e^2/h$). The paper's claim therefore assumes non-invasive voltage probes. Experiments with ordinary
+contacts later measured residual conductances close to $2e^2/h$ for $d>6.3$~nm (K\"onig \emph{et al.}~2007~\cite{koenig2007})
+and nonlocal resistances consistent with this Landauer--B\"uttiker picture, in which contacts equilibrate the
+counter-propagating edge states (Roth \emph{et al.}~2009~\cite{roth2009}).
+
+\paragraph{Disorder.} The clean value in this 240~nm device is $G_{LR}=1.987\,e^2/h$ (the 0.7\% deficit is
+reflection at the doped contacts). Scalar (Anderson) disorder leaves it unchanged up to $W=120$~meV, nearly
+nine times the bulk gap $2|M|=13.7$~meV (panel D). A random block-mixing term of BIA form, which is
+time-reversal even and destroys the conserved ``spin'' that BHZ's argument relies on, changes $G_{LR}$ by less
+than 2\% up to $W=60$~meV; it falls to $1.89$ at 80~meV and $0.96$ at 120~meV, where the local coupling
+($W/2\ge40$~meV) far exceeds the bulk gap and bulk states appear. A random in-plane Zeeman term (time-reversal
+odd) already reduces $G_{LR}$ to $1.96$ at $W=20$~meV and $1.76$ at 60~meV. At
+$W=40$~meV and lengths 120/240/480~nm, $G_{LR}=1.956/1.865/1.865$ (magnetic) versus $2.009/1.977/1.999$
+(block-mixing). With eight realisations the magnetic length dependence is noisy, but the contrast between
+TR-even and TR-odd mixing is clear.
+
+\subsection{Beyond the paper: $Z_2$ with bulk inversion asymmetry}
+\begin{figure}[H]\centering
+\includegraphics[width=0.98\textwidth]{figures/z2_bia.pdf}
+\caption{Table~S1 parameters with the BIA coupling $\Delta=1.6$~meV of K\"onig \emph{et al.}~\cite{koenig2008}
+($a=40$~\AA). (A, B) Wannier-centre flow over half the Brillouin zone ($\sqrt{\ }$ scale): at 70~\AA{} the
+centres switch partners ($Z_2=1$); at 58~\AA{} they do not ($Z_2=0$). (C) Edge spectrum of a 560~nm
+ribbon: BIA keeps the Kramers crossing, an in-plane Zeeman term of 2~meV opens a 2.06~meV gap.}
+\label{fig:z2}
+\end{figure}
+Real wells lack inversion symmetry. BIA mixes the two blocks, so neither the block Chern numbers nor the
+Fu--Kane parity formula apply. The Wannier-centre index does not need either. It gives $Z_2=1$ at 70~\AA{} and
+$0$ at 58~\AA{} for $\Delta=0$, $1.6$, $5$ and $20$~meV; the bulk gap stays open (18.4--19.5~meV at 58~\AA,
+12.5--13.8~meV at 70~\AA), so these are the same phases as $\Delta=0$. The edge crossing at $k_x=0$ survives
+BIA (residual splitting $3\times10^{-4}$~meV, the finite-width value) and is gapped by a time-reversal-odd
+term. The QSH state is a $Z_2$ phase protected by time reversal, not a phase of conserved spin, which is the
+content of the Kane--Mele classification the paper cites~\cite{kanemele2005}.
+
+%=====================================================================
+\section{Errata and inconsistencies in the paper}
+%=====================================================================
+\begin{enumerate}[label=\textbf{E\arabic*},leftmargin=2.2em,itemsep=2pt]
+\item \textbf{Eq.~(7) prefactor.} $-1/8\pi^2$ gives $\sigma_{xy}=1/2\pi$ for a unit skyrmion: the formula is in
+units of $e^2/\hbar$. For units of $e^2/h$, as stated, the prefactor is $-1/4\pi$. (Verified: $0.15904$.)
+\item \textbf{Block labelling (SOM Eq.~19).} With the Kane basis the SOM derives from (Novik phases),
+$\bra{E1,+}H\ket{H1,+}\propto k_+$; Eq.~(19) has $Ak_-$. BHZ's ``+'' block is the $h^*(-\mathbf k)$ block of the
+standard convention. No physical consequence; it flips the sign of $\sigma_{xy}$ attributed to ``spin up''.
+\item \textbf{Table S1 units and labels.} All columns are labelled eV; $A$ is in eV\,\AA{} and $B$, $D$ in eV\,\AA$^2$
+(consistent with $M/2B=2.02\times10^{-4}$ quoted with $a=1$~\AA). The SOM text refers to ``$d=40$~\AA{} and $70$~\AA''
+but the table lists 58 and 70~\AA.
+\item \textbf{Table S1, $D$.} $D$ changes sign between 58 and 70~\AA; no extraction reproduces this, and the
+magnitudes of $B$ and $D$ correspond to no consistent level of $\mathbf k\cdot\mathbf p$ theory (Section 3.3).
+\item \textbf{Critical thickness.} 64~\AA{} (text), 62.3~\AA{} (Fig.~2A), 64.9~\AA{} (Table~S1). The exact
+8-band value for the stated parameters is 60.3~\AA.
+\item \textbf{SOM Eq.~(11).} The single-exponential ansatz with continuity of $f_1$ and $f_4$ only is not the
+exact six-band solution; its E1 differs from the exact six-band level by 23--32~meV, and its $d_c$ is 67.8~\AA.
+\item \textbf{Split-off band.} Its effect on E1 is 6--12~meV ($\gtrsim15\%$ of the E1 variation over the
+range of Fig.~2A), larger than the ``less than 5\%'' stated in the SOM.
+\item \textbf{Six-terminal prediction.} Vanishing $\mu_1-\mu_2$ requires non-invasive probes; with ordinary
+probes $R_{LR,12}=h/2e^2$.
+\item \textbf{Minor.} The arXiv reference list gives Sheng \emph{et al.}\ as PRL \textbf{65}, 136602; the Science
+version has the correct volume \textbf{95}.
+\end{enumerate}
+
+%=====================================================================
+\section{The code base}
+%=====================================================================
+\subsection{Layout and installation}
+\begin{lstlisting}
+bhz2006_code/
+  bhz2006/        library (see table below)
+  scripts/        one script per figure/table of the paper
+  tests/          pytest suite (45 tests, ~25 s)
+  data/           computed results (CSV) + digitised paper Fig. 2A
+  figures/        PDF/PNG figures
+  run_all.py      regenerate everything
+  README.md, requirements.txt
+
+pip install numpy scipy matplotlib pytest
+python -m pytest -q tests
+python run_all.py --fast      # ~14 min;  python run_all.py  for full grids (~25 min)
+\end{lstlisting}
+
+\subsection{Modules and main entry points}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Module & Contents\\
+\midrule
+\code{materials} & \code{Material} dataclass; \code{HGTE}, \code{CDTE}, \code{hgcdte(x,T)}, \code{BARRIER}\\
+\code{kane} & \code{bulk\_hamiltonian(k, mat, nbands)}; \code{QuantumWell(d, well, barrier, Lb, h, nbands)} with
+\code{.hamiltonian(kx,ky)}, \code{.blocks}, \code{.sector\_hamiltonian(comps)}, \code{.solve()}; basis \code{UJ},
+\code{time\_reversal\_j()}, \code{jz\_j()}, \code{parity()}\\
+\code{som\_analytic} & \code{h1\_energy(d)}, \code{e1\_energy(d, A\_mode)}, \code{q2\_root} (SOM Eqs.~9--15)\\
+\code{subbands} & \code{Subbands(qw)}: \code{.k0}, \code{.basis}, \code{.projected(kx,ky)}, \code{.first\_order()},
+\code{.lowdin()}, \code{.fit()}, \code{.dispersion()}; \code{BHZParams}; \code{TABLE\_S1}, \code{KOENIG\_2008};
+\code{k0\_levels(d)}, \code{critical\_thickness(f)}\\
+\code{lattice} & \code{BHZLattice(A,B,C,D,M,a,bia,zeeman)}: \code{.H(kx,ky)}, \code{.dvec}, \code{.hoppings()},
+\code{.ribbon(kx,Ny)}, \code{.realspace(mask, onsite)}; \code{random\_onsite(kind,W,shape,rng)}\\
+\code{topology} & \code{skyrmion\_number}, \code{eq7\_integral}, \code{chern\_fhs}, \code{meron\_number},
+\code{z2\_parity}, \code{wannier\_centers}, \code{z2\_from\_wcc}\\
+\code{transport} & \code{surface\_gf}, \code{Device} (\code{.add\_lead}, \code{.transmission\_matrix(E)},
+\code{.injected\_density}), \code{two\_terminal}, \code{hall\_bar}, \code{four\_terminal\_resistance},
+\code{helical\_ring\_T}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Example}
+\begin{lstlisting}[language=Python]
+from bhz2006.kane import QuantumWell
+from bhz2006.subbands import Subbands, k0_levels, critical_thickness
+from bhz2006.lattice import BHZLattice
+from bhz2006.subbands import TABLE_S1
+from bhz2006.transport import two_terminal
+
+print(k0_levels(70.0))                      # (E1, H1) in eV
+print(critical_thickness(k0_levels))         # (60.28, -0.0219)
+sb = Subbands(QuantumWell(d=70.0, h=1.0, Lb=120.0))
+print(sb.first_order(), sb.lowdin())         # BHZ parameters
+m = BHZLattice.from_params(TABLE_S1[70.0], a=40.0)
+dev = two_terminal(m, 30, 50, U_lead=-0.05)
+print(dev.transmission_matrix(m.C)[1, 0])    # ~2 (e^2/h)
+\end{lstlisting}
+
+\subsection{Tests}
+The suite (\code{tests/test\_kane.py}, \code{tests/test\_bhz.py}) checks: alloy interpolation and the barrier
+values; the Burt--Foreman $\kappa$ relation; unitarity of the basis change and $J_z$; spin--orbit levels;
+Hermiticity, Kramers degeneracy, cubic and time-reversal symmetry of the bulk model; the Luttinger and Kane
+limits; Hermiticity and $m_J$ decoupling of the well Hamiltonian; H1 against the exact analytic solution; grid
+convergence; Kramers degeneracy of subbands; the SOM envelope parities; $d_c$ of the 8-band model and of the
+SOM equations; orthonormality and block structure of the BHZ basis; the $k_+$ convention; the unitary $U$ of
+SOM Eq.~(21); the sign change of $M$ and the sign of $B$; $A_{\rm eff}$ against Table~S1; hopping form vs
+Bloch form; the continuum limit of Eq.~(6); the phase diagram (skyrmion and FHS); the Eq.~(7) prefactor;
+opposite Chern numbers of the blocks; meron limits; Fu--Kane and Wannier-flow $Z_2$ (with BIA); the
+Wilson-loop ordering; the lead Dyson equation; the ideal helical network; two-terminal plateaus; reciprocity
+and current conservation; invasive vs weak probes; robustness to TR-even disorder.
+
+\subsection{Numerical settings}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Calculation & Settings\\
+\midrule
+$k=0$ levels, Fig.~2A & $h=0.5$~\AA, barriers 150~\AA, 1~\AA{} steps in $d$\\
+BHZ parameters, dispersions & $h=1$~\AA, barriers 120~\AA; L\"owdin with all $8N$ states; fit $k\le0.01\AAinv$, 21 points\\
+Lattice invariants & $120\times120$ (skyrmion), $36\times36$ (FHS) grids; Wilson loops 801 $k_y$ points, 241 $k_x$ points ($\propto u^2$)\\
+Ribbons & $a=20$~\AA, 150 sites (Fig.~\ref{fig:edge}); $a=40$~\AA, 140 sites (Fig.~\ref{fig:z2})\\
+Transport & $a=40$~\AA, width 50 sites; two-terminal 30 sites long; Hall bar $120\times50$, probes 16 sites;
+leads $U=-50$~meV; $\eta=10^{-9}$~eV; disorder 60 sites long, 8 realisations\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%=====================================================================
+\section{Conclusions}
+%=====================================================================
+The physical content of BHZ 2006 is reproduced from first principles: the band inversion, the E1/H1
+crossing, the sign change of the Dirac mass with $B<0$, the lattice phase diagram, the single helical edge
+pair, and the $2e^2/h$ two-terminal plateau that distinguishes the two sides of $d_c$. The paper's numbers
+are less reliable than its physics. The critical thickness depends on the approximation (60.3~\AA{} for
+the full Kane model, 67.8~\AA{} for the paper's analytic equations, three different values in the paper);
+$B$ and $D$ of Table~S1 are not reproducible; Eq.~(7) is off by $2\pi$; and the six-terminal prediction
+requires non-invasive probes. Two refinements are conceptually useful. The quadratic $B$ term already makes
+the continuum winding an integer, $(\mathrm{sgn}M+\mathrm{sgn}B)/2$. And the protection is by time reversal, not
+spin conservation: block-mixing but time-reversal-even perturbations keep $Z_2=1$ and the plateau, while
+time-reversal-odd ones gap the edge.
+
+\appendix
+\section{Basis states}
+\label{app:basis}
+Novik \emph{et al.} phases (equal to $-1\times$ the Condon--Shortley states for all $p$-like states):
+\begin{align*}
+&\ket{\Gamma_6,\pm\tfrac12}=\ket{S\uparrow},\ket{S\downarrow},\qquad
+\ket{\Gamma_8,\tfrac32}=\tfrac1{\sqrt2}\ket{(X+iY)\uparrow},\qquad
+\ket{\Gamma_8,-\tfrac32}=-\tfrac1{\sqrt2}\ket{(X-iY)\downarrow},\\
+&\ket{\Gamma_8,\tfrac12}=\tfrac1{\sqrt6}\ket{(X+iY)\downarrow}-\sqrt{\tfrac23}\ket{Z\uparrow},\qquad
+\ket{\Gamma_8,-\tfrac12}=-\tfrac1{\sqrt6}\ket{(X-iY)\uparrow}-\sqrt{\tfrac23}\ket{Z\downarrow},\\
+&\ket{\Gamma_7,\tfrac12}=\tfrac1{\sqrt3}\ket{(X+iY)\downarrow}+\tfrac1{\sqrt3}\ket{Z\uparrow},\qquad
+\ket{\Gamma_7,-\tfrac12}=\tfrac1{\sqrt3}\ket{(X-iY)\uparrow}-\tfrac1{\sqrt3}\ket{Z\downarrow}.
+\end{align*}
+Time reversal is $\Theta=(\mathbb 1_{\rm orb}\otimes i\sigma_y)K$ in the Cartesian basis (real orbitals).
+
+\section{Digitisation of the published Fig.~2A}
+The arXiv figure (page 14) was rendered at 300~dpi; axes were calibrated from the tick marks (28.0~px/\AA,
+7156~px/eV) and the blue and red curves extracted by colour, column by column (1062 and 1232 points,
+\code{data/digitized/}). The estimated digitisation error is $\lesssim0.3$~meV and $\lesssim0.1$~\AA.
+
+\begin{thebibliography}{99}\small
+\bibitem{bhz2006} B.~A. Bernevig, T.~L. Hughes, S.-C. Zhang, Science \textbf{314}, 1757 (2006); arXiv:cond-mat/0611399.
+\bibitem{novik2005} E.~G. Novik \emph{et al.}, Phys. Rev. B \textbf{72}, 035321 (2005).
+\bibitem{koenig2007} M. K\"onig \emph{et al.}, Science \textbf{318}, 766 (2007).
+\bibitem{koenig2008} M. K\"onig \emph{et al.}, J. Phys. Soc. Jpn. \textbf{77}, 031007 (2008).
+\bibitem{roth2009} A. Roth \emph{et al.}, Science \textbf{325}, 294 (2009).
+\bibitem{burt1992} M.~G. Burt, J. Phys.: Condens. Matter \textbf{4}, 6651 (1992).
+\bibitem{foreman1997} B.~A. Foreman, Phys. Rev. B \textbf{56}, R12748 (1997).
+\bibitem{fhs2005} T. Fukui, Y. Hatsugai, H. Suzuki, J. Phys. Soc. Jpn. \textbf{74}, 1674 (2005).
+\bibitem{fukane2007} L. Fu, C.~L. Kane, Phys. Rev. B \textbf{76}, 045302 (2007).
+\bibitem{soluyanov2011} A.~A. Soluyanov, D. Vanderbilt, Phys. Rev. B \textbf{83}, 235401 (2011).
+\bibitem{yu2011} R. Yu, X.-L. Qi, A. Bernevig, Z. Fang, X. Dai, Phys. Rev. B \textbf{84}, 075119 (2011).
+\bibitem{sancho1985} M.~P. L\'opez Sancho, J.~M. L\'opez Sancho, J. Rubio, J. Phys. F \textbf{15}, 851 (1985).
+\bibitem{buttiker1986} M. B\"uttiker, Phys. Rev. Lett. \textbf{57}, 1761 (1986).
+\bibitem{kanemele2005} C.~L. Kane, E.~J. Mele, Phys. Rev. Lett. \textbf{95}, 146802 (2005).
+\bibitem{qwz2006} X.-L. Qi, Y.-S. Wu, S.-C. Zhang, Phys. Rev. B \textbf{74}, 085308 (2006).
+\end{thebibliography}
+\end{document}

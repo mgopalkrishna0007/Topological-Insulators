@@ -1,0 +1,7 @@
+method,d_c_A,E_c_eV
+exact 8-band k.p,60.28,-0.02192
+exact 6-band k.p,57.25,-0.02385
+SOM analytic Eqs. 9-15,67.83,-0.01799
+paper Fig. 2A (digitised),62.31,-0.02072
+paper text,64,
+paper Table S1 (M interpolated),64.88,
